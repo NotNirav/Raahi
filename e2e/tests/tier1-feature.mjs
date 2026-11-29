@@ -12,6 +12,8 @@ import {
 import { mockSpeechRecognition } from '../lib/browser.mjs';
 import {
   REGEX,
+  activeTrustScope,
+  appHeader,
   extractKpiNumber,
   findCardWithButton,
   findCorridorBriefCard,
@@ -694,9 +696,9 @@ export const tier1Tests = [
     async run(env) {
       await env.withPage(async ({ page }) => {
         await page.goto(`${env.baseUrl}/`, { waitUntil: 'networkidle' });
-        const headerText = await page.locator('header').innerText();
+        const headerText = await appHeader(page).innerText();
         assert.match(headerText, /Ananya|Meera|Riya|Admin/i);
-        assert.match(headerText, /Tier\s*[12]/i);
+        assert.match(await activeTrustScope(page).innerText(), /Tier\s*[12]/i);
       });
     },
   }),
@@ -710,9 +712,9 @@ export const tier1Tests = [
       await env.withPage(async ({ page }) => {
         await page.goto(`${env.baseUrl}/`, { waitUntil: 'networkidle' });
         await switchPersona(page, REGEX.personaMeera);
-        const headerText = await page.locator('header').innerText();
+        const headerText = await appHeader(page).innerText();
         assert.match(headerText, REGEX.personaMeera);
-        assert.match(headerText, /Tier\s*2/i);
+        assert.match(await activeTrustScope(page).innerText(), /Tier\s*2/i);
       });
     },
   }),
@@ -726,9 +728,9 @@ export const tier1Tests = [
       await env.withPage(async ({ page }) => {
         await page.goto(`${env.baseUrl}/`, { waitUntil: 'networkidle' });
         await switchPersona(page, REGEX.personaRiya);
-        const headerText = await page.locator('header').innerText();
+        const headerText = await appHeader(page).innerText();
         assert.match(headerText, REGEX.personaRiya);
-        assert.match(headerText, /Tier\s*1/i);
+        assert.match(await activeTrustScope(page).innerText(), /Tier\s*1/i);
       });
     },
   }),
@@ -742,9 +744,9 @@ export const tier1Tests = [
       await env.withPage(async ({ page }) => {
         await page.goto(`${env.baseUrl}/`, { waitUntil: 'networkidle' });
         await switchPersona(page, REGEX.personaAdmin);
-        const headerText = await page.locator('header').innerText();
+        const headerText = await appHeader(page).innerText();
         assert.match(headerText, /Admin|Civic/i);
-        assert.match(headerText, /Tier\s*2/i);
+        assert.match(await activeTrustScope(page).innerText(), /Tier\s*2/i);
       });
     },
   }),
@@ -760,7 +762,7 @@ export const tier1Tests = [
         await switchPersona(page, REGEX.personaMeera);
         for (const route of ['/pods', '/map', '/vault', '/civic']) {
           await navigateViaNav(page, route);
-          const headerText = await page.locator('header').innerText();
+          const headerText = await appHeader(page).innerText();
           assert.match(headerText, REGEX.personaMeera, `Expected Meera active on ${route}`);
         }
       });
@@ -778,9 +780,9 @@ export const tier1Tests = [
       await env.withPage(async ({ page }) => {
         await page.goto(`${env.baseUrl}/`, { waitUntil: 'networkidle' });
         await switchPersona(page, REGEX.personaAnanya);
-        assert.match(await page.locator('header').innerText(), /Tier\s*2/i);
+        assert.match(await activeTrustScope(page).innerText(), /Tier\s*2/i);
         await switchPersona(page, REGEX.personaRiya);
-        assert.match(await page.locator('header').innerText(), /Tier\s*1/i);
+        assert.match(await activeTrustScope(page).innerText(), /Tier\s*1/i);
       });
     },
   }),
@@ -795,8 +797,8 @@ export const tier1Tests = [
         await page.goto(`${env.baseUrl}/`, { waitUntil: 'networkidle' });
         await vouchRiya(page);
         await switchPersona(page, REGEX.personaRiya);
-        const headerText = await page.locator('header').innerText();
-        assert.match(headerText, /Tier\s*2/i, 'Expected Riya auto-upgraded to Tier 2 after vouch');
+        const trustText = await activeTrustScope(page).innerText();
+        assert.match(trustText, /Tier\s*2/i, 'Expected Riya auto-upgraded to Tier 2 after vouch');
       });
     },
   }),
@@ -812,7 +814,7 @@ export const tier1Tests = [
         await vouchRiya(page);
         await page.reload({ waitUntil: 'networkidle' });
         await switchPersona(page, REGEX.personaRiya);
-        assert.match(await page.locator('header').innerText(), /Tier\s*2/i);
+        assert.match(await activeTrustScope(page).innerText(), /Tier\s*2/i);
       });
     },
   }),
@@ -878,7 +880,7 @@ export const tier1Tests = [
         assert.ok(verifiedIncrement, 'Expected observable Meera vouch_count increment in UI or local store');
 
         await switchPersona(page, REGEX.personaMeera);
-        assert.match(await page.locator('header').innerText(), /Tier\s*2/i);
+        assert.match(await activeTrustScope(page).innerText(), /Tier\s*2/i);
       });
     },
   }),
@@ -956,13 +958,16 @@ export const tier1Tests = [
     tier: 1,
     featureIds: ['F10'],
     gateIds: ['G1'],
-    description: 'Shell uses warm ivory editorial background (#FFFBF7) or warm palette',
+    description: 'Shell uses warm ivory editorial background (#FFFBF7) or Sense frosted palette',
     async run(env) {
       await env.withPage(async ({ page }) => {
         await page.goto(`${env.baseUrl}/`, { waitUntil: 'networkidle' });
         const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
         assert.ok(
-          bg.includes('255, 251, 247') || bg.includes('255, 255, 255') || bg.includes('250,'),
+          bg.includes('255, 251, 247') ||
+            bg.includes('255, 255, 255') ||
+            bg.includes('250,') ||
+            bg.includes('231, 230, 235'),
           `Unexpected body background color: ${bg}`
         );
       });
@@ -1099,7 +1104,7 @@ export const tier1Tests = [
       await env.withPage(async ({ page }) => {
         await page.goto(`${env.baseUrl}/`, { waitUntil: 'networkidle' });
         const postCard = await findPostCard(page, /Boat Club back lane/i);
-        const upvoteBtn = postCard.locator('button').filter({ hasText: /\b14\b|upvote|helpful|▲|❤|👍/i }).first();
+        const upvoteBtn = postCard.locator('button').filter({ hasText: /support|upvote|helpful|▲|❤|👍/i }).first();
         const beforeText = await upvoteBtn.innerText();
         const beforeNum = parseInt(beforeText.match(/\d+/)?.[0] || '0', 10);
         await upvoteBtn.click();
@@ -1366,11 +1371,24 @@ export const tier1Tests = [
       await env.withPage(async ({ page }) => {
         await page.goto(`${env.baseUrl}/map`, { waitUntil: 'domcontentloaded' });
         await waitForMapReady(page);
+        const mapBox = await leafletMap(page).boundingBox();
         const markers = leafletMarkers(page);
         const n = await markers.count();
         let foundHaven = false;
         for (let i = 0; i < n; i++) {
-          await markers.nth(i).click({ force: true });
+          const marker = markers.nth(i);
+          const box = await marker.boundingBox();
+          if (
+            !box ||
+            !mapBox ||
+            box.x + box.width / 2 < mapBox.x ||
+            box.x + box.width / 2 > mapBox.x + mapBox.width ||
+            box.y + box.height / 2 < mapBox.y ||
+            box.y + box.height / 2 > mapBox.y + mapBox.height
+          ) {
+            continue;
+          }
+          await marker.click({ force: true });
           await page.waitForTimeout(150);
           const popup = page.locator('.leaflet-popup-content');
           if ((await popup.count()) > 0 && (await popup.locator('a[href^="tel:"]').count()) > 0) {
@@ -1419,9 +1437,9 @@ export const tier1Tests = [
         await waitForMapReady(page);
         await openReportConditionDrawer(page);
         const text = await page.locator('body').innerText();
-        assert.match(text, /6h/i);
-        assert.match(text, /24h/i);
-        assert.match(text, /48h/i);
+        assert.match(text, /6\s*(?:h|hour|hours)/i);
+        assert.match(text, /24\s*(?:h|hour|hours)/i);
+        assert.match(text, /48\s*(?:h|hour|hours)/i);
         assert.ok((await page.locator('textarea').count()) >= 1);
       });
     },
@@ -2139,7 +2157,7 @@ export const tier1Tests = [
       await env.withPage(async ({ page }) => {
         await page.goto(`${env.baseUrl}/vault`, { waitUntil: 'networkidle' });
         await createVaultEntry(page, { note: 'Entry to delete', expiry: '24h', checkConsent: true });
-        await page.getByRole('button', { name: /delete|remove/i }).first().click();
+        await page.getByRole('button', { name: /delete|remove|shred/i }).first().click();
         await page.waitForTimeout(250);
         assert.equal(await page.getByRole('button', { name: /decrypt/i }).count(), 0);
         await page.reload({ waitUntil: 'networkidle' });

@@ -24,7 +24,7 @@ const HAZARD_COLORS: Record<string, string> = {
 
 function badge(color: string, glyph: string, size = 30): L.DivIcon {
   return L.divIcon({
-    className: '',
+    className: 'leaflet-div-icon',
     iconSize: [size, size],
     iconAnchor: [size / 2, size / 2],
     html: `<div style="width:${size}px;height:${size}px;border-radius:9999px;background:${color};color:#fff;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:700;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35)">${glyph}</div>`,
@@ -118,7 +118,7 @@ export default function SafetyMapClient({
       if (!isValidLatLng(h.lat, h.lng)) return;
       L.marker([h.lat, h.lng], { icon: badge('#059669', SAFE_HAVEN_SHIELD_SVG, 32) })
         .bindPopup(
-          `<strong>${escapeHtml(h.name)}</strong><br/>24/7 Safe Haven &bull; ${escapeHtml(h.haven_type)}<br/>${escapeHtml(h.phone)}`
+          `<strong>${escapeHtml(h.name)}</strong><br/>24/7 Safe Haven &bull; ${escapeHtml(h.haven_type)}<br/><a href="tel:${escapeHtml(h.phone)}" style="color:#9D174D;font-weight:700;text-decoration:underline">${escapeHtml(h.phone)}</a>`
         )
         .addTo(layer);
     });

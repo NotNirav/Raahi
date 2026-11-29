@@ -5,11 +5,11 @@ export const REGEX = {
   personaAdmin: /Pune Campus & Civic Admin|Civic Admin/i,
   disclaimerBanner: /never guarantees any route is safe|no route is guaranteed safe/i,
   zeroPiiBanner: /zero\s*pii|personal posts.*identities.*vault.*never/i,
-  redSos: /red\s*sos|\bsos\b/i,
-  yellowPing: /yellow\s*ping|ping/i,
+  redSos: /^(?:red\s*sos|रेड\s*sos|sos)$/i,
+  yellowPing: /^(?:yellow\s*ping|येलो\s*पिंग|यलो\s*पिंग|ping)$/i,
   imOnMyWay: /I['’]?m\s*On\s*My\s*Way|Bridge Safe Point/i,
   resolveSos: /\b(resolve|mark\s*safe|i['’]?m\s*safe|end\s*sos|close\s*sos|dismiss)\b/i,
-  reportCondition: /report\s*(condition|hazard)/i,
+  reportCondition: /report\s*(?:street\s*)?(condition|hazard)/i,
   aiCorridorBrief: /AI\s*Corridor\s*Brief|Corridor\s*Brief|Generate\s*Brief/i,
   aiCluster: /AI\s*Cluster|Cluster.*Tickets/i,
   vouchButton: /vouch(\s+for\s+peer)?/i,
@@ -26,10 +26,20 @@ export function visibleNav(page) {
   return page.locator('nav:visible').first();
 }
 
+export function appHeader(page) {
+  return page.locator('[data-testid="app-header"]:visible, header:visible').first();
+}
+
+export function activeTrustScope(page) {
+  return page
+    .locator('[data-testid="active-trust-badge"]:visible, aside [data-trust-tier]:visible, main [data-trust-tier]:visible')
+    .first();
+}
+
 export function personaSelect(page) {
   return page
     .locator('header select:visible, nav select:visible')
-    .filter({ hasText: /Ananya|Meera|Riya/i })
+    .filter({ hasText: /Ananya|Meera|Riya|Loading/i })
     .first();
 }
 
@@ -45,7 +55,7 @@ export function languageControl(page, langCode) {
 
 export function voiceInputButtons(page) {
   return page.locator(
-    'button[aria-label*="voice" i]:visible, button[aria-label*="mic" i]:visible, button[title*="voice" i]:visible, button[title*="mic" i]:visible, button:has-text("Voice"):visible'
+    '[data-testid="voice-input-button"]:visible, button[aria-label*="voice" i]:visible, button[aria-label*="mic" i]:visible, button[title*="voice" i]:visible, button[title*="mic" i]:visible, button[title*="आवाज़"]:visible, button[title*="आवाज"]:visible, button:has-text("Voice"):visible'
   );
 }
 
@@ -82,6 +92,14 @@ export function findCardWithButton(page, textRegex, buttonRegex, { extraTextRege
  * without matching the outer feed/page wrapper or <form>/<textarea>.
  */
 export async function findPostCard(page, postTextRegex, { timeout = 6000 } = {}) {
+  const testIdCards = page
+    .locator('main [data-testid="post-card"]:visible, main article:visible')
+    .filter({ hasText: postTextRegex });
+  if ((await testIdCards.count()) > 0) {
+    await testIdCards.first().waitFor({ state: 'visible', timeout });
+    return testIdCards.first();
+  }
+
   const base = page
     .locator('main article:visible, main li:visible, main section:visible, main div:visible')
     .filter({ hasText: postTextRegex })
@@ -195,9 +213,16 @@ export async function findCorridorBriefCard(page, { timeout = 6000 } = {}) {
  */
 export async function getTextWithoutControls(locator) {
   return locator.evaluate((el) => {
-    const clone = el.cloneNode(true);
-    clone.querySelectorAll('select, option, textarea, input, button').forEach((n) => n.remove());
-    return clone.innerText || clone.textContent || '';
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    const parts = [];
+    let node;
+    while ((node = walker.nextNode())) {
+      const parent = node.parentElement;
+      if (parent && parent.closest('select, option, textarea, input, button')) continue;
+      const t = (node.nodeValue || '').trim();
+      if (t) parts.push(t);
+    }
+    return parts.join(' ');
   });
 }
 
@@ -206,9 +231,16 @@ export async function getTextWithoutControls(locator) {
  */
 export async function getMainContentWithoutForms(page) {
   return page.locator('main').evaluate((el) => {
-    const clone = el.cloneNode(true);
-    clone.querySelectorAll('form, textarea, input, select').forEach((n) => n.remove());
-    return clone.innerText || clone.textContent || '';
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    const parts = [];
+    let node;
+    while ((node = walker.nextNode())) {
+      const parent = node.parentElement;
+      if (parent && parent.closest('form, textarea, input, select')) continue;
+      const t = (node.nodeValue || '').trim();
+      if (t) parts.push(t);
+    }
+    return parts.join(' ');
   });
 }
 

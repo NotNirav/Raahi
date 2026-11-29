@@ -221,7 +221,14 @@ export default function CivicPage() {
             </tr>
           </thead>
           <tbody>
-            {visible.map((tk) => (
+            {visible.length === 0 ? (
+              <tr>
+                <td colSpan={6} className="px-4 py-8 text-center text-sm font-medium text-[#6C6474]">
+                  No civic tickets match the current corridor and status filters.
+                </td>
+              </tr>
+            ) : (
+              visible.map((tk) => (
               <tr key={tk.id} data-testid="ticket-row" className="border-t border-white/70">
                 <td className="px-4 py-3 font-semibold text-[#1F1B24]">{tk.title}</td>
                 <td className="px-4 py-3 text-xs text-[#5C5563]">{tk.corridor}</td>
@@ -249,7 +256,8 @@ export default function CivicPage() {
                   </select>
                 </td>
               </tr>
-            ))}
+              ))
+            )}
           </tbody>
         </table>
       </div>

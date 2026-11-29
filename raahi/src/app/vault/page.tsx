@@ -43,6 +43,7 @@ export default function VaultPage() {
   const [entries, setEntries] = useState<EncryptedVaultRecord[]>([]);
   const [consent, setConsent] = useState(false);
   const [expiry, setExpiry] = useState<VaultExpiryHours>(168);
+  const [note, setNote] = useState('');
   const [recording, setRecording] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
   const [revealed, setRevealed] = useState<Record<string, VaultPlaintextPayload>>({});
@@ -88,7 +89,9 @@ export default function VaultPage() {
     try {
       await encryptVaultEntry(
         {
-          note: audio ? 'Encrypted audio capture' : 'Synthetic snapshot (microphone unavailable)',
+          note:
+            note.trim() ||
+            (audio ? 'Encrypted audio capture' : 'Synthetic snapshot (microphone unavailable)'),
           audioBase64: audio?.base64,
           mimeType: audio?.mime,
           lat: coords.lat,
@@ -98,6 +101,7 @@ export default function VaultPage() {
         },
         expiry
       );
+      setNote('');
       setStatus('Evidence encrypted with AES-GCM 256 and stored on this device.');
       refresh();
     } catch (e) {
@@ -172,18 +176,18 @@ export default function VaultPage() {
   };
 
   return (
-    <div className="space-y-5">
-      <header className="sense-glass sense-art-rose rounded-[28px] p-6 space-y-1.5">
-        <h1 className="flex items-center gap-2.5 text-2xl font-extrabold tracking-tight text-[#1F1B24]">
-          <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white/85 text-[#9D174D] shadow-2xs">
-            <Lock className="h-5 w-5" aria-hidden="true" />
+    <div className="space-y-4">
+      <header className="sense-glass sense-art-rose rounded-[28px] p-4 sm:p-6 space-y-1">
+        <h1 className="flex items-center gap-2.5 text-xl sm:text-2xl font-extrabold tracking-tight text-[#1F1B24]">
+          <span className="flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-full bg-white/85 text-[#9D174D] shadow-2xs">
+            <Lock className="h-4 w-4 sm:h-5 sm:w-5" aria-hidden="true" />
           </span>
           {t('vault.title')}
         </h1>
-        <p className="text-sm text-[#5C5563]">{t('vault.subtitle')}</p>
+        <p className="text-xs sm:text-sm text-[#5C5563]">{t('vault.subtitle')}</p>
       </header>
 
-      <section className="sense-glass-strong space-y-4 rounded-[28px] p-5">
+      <section className="sense-glass-strong space-y-3 rounded-[28px] p-4 sm:p-5">
         <label className="flex cursor-pointer items-start gap-2.5 text-sm text-[#1F1B24]">
           <input
             type="checkbox"
@@ -214,6 +218,17 @@ export default function VaultPage() {
             ))}
           </div>
         </fieldset>
+
+        <label className="block space-y-1 text-xs font-semibold text-[#6C6474]">
+          Optional encrypted incident note (kept off-server)
+          <input
+            type="text"
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            placeholder="Brief street context, landmark, or vehicle note..."
+            className="w-full rounded-2xl border border-white bg-white/80 px-3.5 py-2 text-sm font-normal text-[#1F1B24] placeholder:text-[#8E8696] outline-none focus:border-[#E06A5A]"
+          />
+        </label>
 
         {recording ? (
           <button

@@ -10,6 +10,7 @@ import {
 import { mockSpeechRecognition } from '../lib/browser.mjs';
 import {
   REGEX,
+  activeTrustScope,
   extractKpiNumber,
   findKpiCard,
   findPodCard,
@@ -286,7 +287,7 @@ export const tier4Tests = [
         await openReportConditionDrawer(phone1);
         await voiceInputButtons(phone1).first().click();
         await phone1.waitForTimeout(200);
-        await phone1.locator('form button[type="submit"], aside button, [role="dialog"] button').filter({ hasText: /submit|report|save|post/i }).last().click();
+        await phone1.locator('form button[type="submit"], aside button, [role="dialog"] button').filter({ hasText: /submit|report|save|post|publish/i }).last().click();
 
         await navigateViaNav(phone1, '/vault');
         await createVaultEntry(phone1, { note: 'Stage demo vault record', expiry: '7d', checkConsent: true });
@@ -332,7 +333,7 @@ export const tier4Tests = [
         await vouchRiya(page);
         await page.reload({ waitUntil: 'networkidle' });
         await switchPersona(page, REGEX.personaRiya);
-        assert.match(await page.locator('header').innerText(), /Tier\s*2/i);
+        assert.match(await activeTrustScope(page).innerText(), /Tier\s*2/i);
         diag.assertClean('T4-08');
       });
     },
@@ -424,7 +425,7 @@ export const tier4Tests = [
         await tab1.reload({ waitUntil: 'networkidle' });
         await tab1.getByRole('button', { name: /decrypt/i }).first().click();
         await tab1.getByText(/Gate 4 AES-GCM entry/i).first().waitFor({ state: 'visible' });
-        await tab1.getByRole('button', { name: /delete|remove/i }).first().click();
+        await tab1.getByRole('button', { name: /delete|remove|shred/i }).first().click();
         await tab1.waitForTimeout(250);
         assert.equal(await tab1.getByRole('button', { name: /decrypt/i }).count(), 0, 'Expected Decrypt button count to drop to 0 after Delete');
         assert.equal(await tab1.getByText(/Gate 4 AES-GCM entry/i).count(), 0, 'Expected deleted Vault entry text to disappear');

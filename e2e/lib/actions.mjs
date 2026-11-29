@@ -41,6 +41,19 @@ export function parseEnvContent(text) {
 
 export async function switchPersona(page, personaRegex) {
   const select = personaSelect(page);
+  try {
+    await select.waitFor({ state: 'visible', timeout: 8000 });
+    await page.waitForFunction(
+      () => {
+        const el = document.querySelector('#raahi-persona-switcher');
+        return el && el.options && el.options.length > 1;
+      },
+      null,
+      { timeout: 8000 }
+    ).catch(() => {});
+  } catch {
+    // fallback below
+  }
   if ((await select.count()) > 0 && (await select.isVisible())) {
     const options = await select.locator('option').evaluateAll((els) =>
       els.map((el) => ({ value: el.value, text: el.textContent || '' }))
@@ -218,12 +231,17 @@ export async function composeAndSubmitHubPost(page, { content, category, corrido
   }
 
   await textarea.fill(content);
-  const submitBtn = page
-    .locator('form button[type="submit"], main button')
-    .filter({ hasText: /post|share|publish|submit/i })
-    .first();
-  await submitBtn.click();
-  await page.waitForTimeout(400);
+  const submitBtn = page.locator('form button[type="submit"]:visible').first();
+  if ((await submitBtn.count()) > 0) {
+    await submitBtn.click();
+  } else {
+    await page
+      .locator('main button')
+      .filter({ hasText: /post|share|publish|submit|साझा|शेअर/i })
+      .first()
+      .click();
+  }
+  await page.waitForTimeout(450);
 }
 
 export async function vouchRiya(page) {
@@ -264,9 +282,27 @@ export async function submitHazardReport(
   page,
   { category = 'lighting', severity = 4, expiry = '24h', description, corridor }
 ) {
-  const formScope = page.locator('form:visible, [role="dialog"]:visible, aside:visible, section:visible').filter({
-    has: page.locator('textarea:visible, input[type="text"]:visible'),
-  }).last();
+  if (corridor) {
+    const pageCorrSel = page
+      .locator('main select:visible')
+      .filter({ hasText: /Shivajinagar|Kothrud|Hinjewadi/i })
+      .first();
+    if ((await pageCorrSel.count()) > 0) {
+      await pageCorrSel.selectOption(corridor).catch(() => {});
+      await page.waitForTimeout(150);
+    }
+  }
+
+  const drawer = page.locator('[data-testid="report-drawer"]:visible').first();
+  const formScope =
+    (await drawer.count()) > 0
+      ? drawer
+      : page
+          .locator('form:visible, [role="dialog"]:visible, aside:visible, section:visible')
+          .filter({
+            has: page.locator('textarea:visible, input[type="text"]:visible'),
+          })
+          .last();
 
   if (corridor) {
     const corrSel = formScope
@@ -304,7 +340,8 @@ export async function submitHazardReport(
     }
   }
 
-  const expRegex = new RegExp(`^${expiry}|${expiry}`, 'i');
+  const expiryWord = String(expiry).replace(/h$/i, '\\s*(?:h|hour|hours)').replace(/d$/i, '\\s*(?:d|day|days)');
+  const expRegex = new RegExp(`(?:^|\\b)(?:${expiry}|${expiryWord})(?:\\b|$)`, 'i');
   const expBtn = formScope.getByRole('button', { name: expRegex }).first();
   if ((await expBtn.count()) > 0 && (await expBtn.isVisible())) {
     await expBtn.click();
@@ -325,7 +362,7 @@ export async function submitHazardReport(
 
   const submitBtn = formScope
     .locator('button[type="submit"], button')
-    .filter({ hasText: /submit|report|save|post/i })
+    .filter({ hasText: /submit|report|save|post|publish/i })
     .last();
   await submitBtn.click();
   await page.waitForTimeout(450);
@@ -338,7 +375,10 @@ export async function triggerRedSos(page, { waitToFire = true, cancelAfterMs = n
 
   if (cancelAfterMs !== null) {
     await page.waitForTimeout(cancelAfterMs);
-    const cancelBtn = page.getByRole('button', { name: /cancel/i }).first();
+    const cancelBtn = page
+      .locator('[data-testid="sos-countdown"] button:visible')
+      .or(page.getByRole('button', { name: /cancel|रद्द/i }))
+      .first();
     await cancelBtn.waitFor({ state: 'visible', timeout: 4000 });
     await cancelBtn.click();
     await page.waitForTimeout(300);
@@ -346,9 +386,9 @@ export async function triggerRedSos(page, { waitToFire = true, cancelAfterMs = n
   }
 
   if (waitToFire) {
-    const cadLocator = page.getByText(/PUN-CAD-|Police Station|Dispatch/i).first();
-    await cadLocator.waitFor({ state: 'visible', timeout: 9500 });
-    await page.waitForTimeout(250);
+    const cadLocator = page.getByText(/PUN-CAD-|Police Station|Police & Peer Bridge|CAD Ticket/i).first();
+    await cadLocator.waitFor({ state: 'visible', timeout: 10000 });
+    await page.waitForTimeout(300);
   }
 }
 
@@ -382,12 +422,13 @@ export async function createVaultEntry(page, { note, expiry = '7d', checkConsent
   }
 
   if (expiry) {
-    const expRegex = new RegExp(expiry, 'i');
+    const expiryWord = expiry.replace(/h$/i, '\\s*(?:h|hour|hours)').replace(/d$/i, '\\s*(?:d|day|days)');
+    const expRegex = new RegExp(`(?:^|\\b)(?:${expiry}|${expiryWord})(?:\\b|$)`, 'i');
     const expBtn = page.locator('main button').filter({ hasText: expRegex }).first();
     if ((await expBtn.count()) > 0 && (await expBtn.isVisible())) {
       await expBtn.click();
     } else {
-      const expSel = page.locator('main select').filter({ hasText: /24h|7d|30d/i }).first();
+      const expSel = page.locator('main select').filter({ hasText: /24\s*h|7\s*d|30\s*d/i }).first();
       if ((await expSel.count()) > 0) {
         const opts = await expSel.locator('option').evaluateAll((els) =>
           els.map((e) => ({ v: e.value, t: e.textContent || '' }))

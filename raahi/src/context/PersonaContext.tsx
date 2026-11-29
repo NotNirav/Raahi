@@ -9,18 +9,25 @@ import React, {
   useState,
 } from 'react';
 import { translate, type TranslationKey } from '@/lib/i18n';
-import { raahiDb, subscribeTable } from '@/lib/supabase';
+import { getMemberCode } from '@/lib/memberId';
+import { raahiDb, subscribeTable, type CreateProfileInput } from '@/lib/supabase';
 import type { LanguageCode, Profile } from '@/types/raahi';
 
 const DEFAULT_PERSONA_ID = '11111111-1111-1111-1111-111111111111';
 const PERSONA_STORAGE_KEY = 'raahi_active_persona_v1';
+const SESSION_AUTH_STORAGE_KEY = 'raahi_session_auth_v1';
 const LANG_STORAGE_KEY = 'raahi_lang_v1';
 
 export interface PersonaContextValue {
   personas: Profile[];
   activePersona: Profile | null;
   isLoadingPersonas: boolean;
+  isAuthenticated: boolean;
+  isAuthReady: boolean;
   switchPersona: (profileId: string) => void;
+  loginWithPersona: (profileId: string) => void;
+  registerAndLogin: (input: CreateProfileInput) => Promise<{ profile: Profile; memberCode: string }>;
+  logout: () => void;
   refreshPersonas: () => Promise<void>;
   vouchForPeer: (profileId: string) => Promise<Profile>;
   lang: LanguageCode;
@@ -39,6 +46,8 @@ export function PersonaProvider({ children }: { children: React.ReactNode }) {
   const [personas, setPersonas] = useState<Profile[]>([]);
   const [activePersonaId, setActivePersonaId] = useState<string>(DEFAULT_PERSONA_ID);
   const [isLoadingPersonas, setIsLoadingPersonas] = useState<boolean>(true);
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
+  const [isAuthReady, setIsAuthReady] = useState<boolean>(false);
   const [lang, setLangState] = useState<LanguageCode>('en');
   const [isCamouflaged, setCamouflaged] = useState<boolean>(false);
   const [activeVaultRecording, setActiveVaultRecording] = useState<boolean>(false);
@@ -60,6 +69,17 @@ export function PersonaProvider({ children }: { children: React.ReactNode }) {
     let cancelled = false;
 
     const bootstrap = async () => {
+      if (typeof window !== 'undefined') {
+        try {
+          setIsAuthenticated(
+            window.localStorage.getItem(SESSION_AUTH_STORAGE_KEY) === 'true'
+          );
+        } catch {
+          setIsAuthenticated(false);
+        }
+        setIsAuthReady(true);
+      }
+
       try {
         const profiles = await raahiDb.getProfiles();
         if (cancelled) return;
@@ -89,6 +109,7 @@ export function PersonaProvider({ children }: { children: React.ReactNode }) {
       } finally {
         if (!cancelled) {
           setIsLoadingPersonas(false);
+          setIsAuthReady(true);
         }
       }
     };
@@ -116,6 +137,49 @@ export function PersonaProvider({ children }: { children: React.ReactNode }) {
     if (typeof window !== 'undefined') {
       try {
         window.localStorage.setItem(PERSONA_STORAGE_KEY, profileId);
+      } catch {
+        // Ignore storage write errors
+      }
+    }
+  }, []);
+
+  const loginWithPersona = useCallback(
+    (profileId: string) => {
+      switchPersona(profileId);
+      setIsAuthenticated(true);
+      if (typeof window !== 'undefined') {
+        try {
+          window.localStorage.setItem(SESSION_AUTH_STORAGE_KEY, 'true');
+        } catch {
+          // Ignore storage write errors
+        }
+      }
+    },
+    [switchPersona]
+  );
+
+  const registerAndLogin = useCallback(
+    async (
+      input: CreateProfileInput
+    ): Promise<{ profile: Profile; memberCode: string }> => {
+      const created = await raahiDb.createProfile(input);
+      setPersonas((prev) =>
+        prev.some((p) => p.id === created.id) ? prev : [...prev, created]
+      );
+      loginWithPersona(created.id);
+      return {
+        profile: created,
+        memberCode: getMemberCode(created),
+      };
+    },
+    [loginWithPersona]
+  );
+
+  const logout = useCallback(() => {
+    setIsAuthenticated(false);
+    if (typeof window !== 'undefined') {
+      try {
+        window.localStorage.removeItem(SESSION_AUTH_STORAGE_KEY);
       } catch {
         // Ignore storage write errors
       }
@@ -162,7 +226,12 @@ export function PersonaProvider({ children }: { children: React.ReactNode }) {
       personas,
       activePersona,
       isLoadingPersonas,
+      isAuthenticated,
+      isAuthReady,
       switchPersona,
+      loginWithPersona,
+      registerAndLogin,
+      logout,
       refreshPersonas,
       vouchForPeer,
       lang,
@@ -178,7 +247,12 @@ export function PersonaProvider({ children }: { children: React.ReactNode }) {
       personas,
       activePersona,
       isLoadingPersonas,
+      isAuthenticated,
+      isAuthReady,
       switchPersona,
+      loginWithPersona,
+      registerAndLogin,
+      logout,
       refreshPersonas,
       vouchForPeer,
       lang,

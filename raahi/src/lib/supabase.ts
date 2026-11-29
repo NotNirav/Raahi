@@ -853,19 +853,27 @@ function writeLocalStore(store: LocalDemoStore, changedTables: RaahiTableName[])
   }
 }
 
+let sharedBroadcastChannel: BroadcastChannel | null = null;
+
+function getSenderBroadcastChannel(): BroadcastChannel | null {
+  if (typeof BroadcastChannel === 'undefined') return null;
+  if (!sharedBroadcastChannel) {
+    try {
+      sharedBroadcastChannel = new BroadcastChannel(REALTIME_CHANNEL_NAME);
+    } catch {
+      sharedBroadcastChannel = null;
+    }
+  }
+  return sharedBroadcastChannel;
+}
+
 function notifyTableChange(table: RaahiTableName): void {
   if (typeof window === 'undefined') return;
   window.dispatchEvent(new CustomEvent(REALTIME_WINDOW_EVENT, { detail: { table } }));
-  if (typeof BroadcastChannel !== 'undefined') {
-    let ch: BroadcastChannel | null = null;
-    try {
-      ch = new BroadcastChannel(REALTIME_CHANNEL_NAME);
-      ch.postMessage({ table, senderId: TAB_SENDER_ID });
-    } catch {
-      // ignore BroadcastChannel failures in restricted contexts
-    } finally {
-      ch?.close();
-    }
+  try {
+    getSenderBroadcastChannel()?.postMessage({ table, senderId: TAB_SENDER_ID });
+  } catch {
+    // ignore BroadcastChannel failures in restricted contexts
   }
 }
 
@@ -932,8 +940,16 @@ export function subscribeTable(table: RaahiTableName, callback: () => void): () 
     }
   }
 
+  const onStorage = (event: StorageEvent) => {
+    if (event.key === LOCAL_STORE_KEY) {
+      callback();
+    }
+  };
+  window.addEventListener('storage', onStorage);
+
   return () => {
     window.removeEventListener(REALTIME_WINDOW_EVENT, onWindowEvent);
+    window.removeEventListener('storage', onStorage);
     bc?.close();
   };
 }
@@ -949,6 +965,55 @@ export async function getProfiles(): Promise<Profile[]> {
     return (data ?? []) as Profile[];
   }
   return cloneData(readLocalStore().profiles);
+}
+
+export interface CreateProfileInput {
+  display_name: string;
+  home_corridor: string;
+  institution_name?: string | null;
+  trusted_contact_phone?: string;
+}
+
+export async function createProfile(input: CreateProfileInput): Promise<Profile> {
+  const displayName = input.display_name.trim();
+  if (!displayName) {
+    throw new Error('Display name is required.');
+  }
+
+  const client = getSupabaseClient();
+  if (client) {
+    const { data, error } = await client
+      .from('profiles')
+      .insert({
+        display_name: displayName,
+        role: 'commuter',
+        trust_tier: 1,
+        institution_name: input.institution_name?.trim() || null,
+        vouch_count: 0,
+        home_corridor: input.home_corridor || 'FC Road / Deccan',
+        trusted_contact_phone: input.trusted_contact_phone?.trim() || '+91-9822000000',
+      })
+      .select('*')
+      .single();
+    if (error) throw error;
+    return data as Profile;
+  }
+
+  const store = readLocalStore();
+  const profile: Profile = {
+    id: generateUuid(),
+    display_name: displayName,
+    role: 'commuter',
+    trust_tier: 1,
+    institution_name: input.institution_name?.trim() || null,
+    vouch_count: 0,
+    home_corridor: input.home_corridor || 'FC Road / Deccan',
+    trusted_contact_phone: input.trusted_contact_phone?.trim() || '+91-9822000000',
+    created_at: new Date().toISOString(),
+  };
+  store.profiles.push(profile);
+  writeLocalStore(store, ['profiles']);
+  return cloneData(profile);
 }
 
 export async function vouchProfile(profileId: string): Promise<Profile> {
@@ -1693,6 +1758,7 @@ export const raahiDb = {
   subscribeTable,
   resetLocalDemoStore,
   getProfiles,
+  createProfile,
   vouchProfile,
   getPosts,
   createPost,

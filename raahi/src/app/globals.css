@@ -26,6 +26,11 @@
   --color-crimson: #DC2626;
   --font-sans: var(--font-plus-jakarta), var(--font-geist-sans), ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
+  --font-serif-editorial: var(--font-editorial-serif), Georgia, serif;
+}
+
+.font-editorial {
+  font-family: var(--font-editorial-serif), Georgia, serif;
 }
 
 html,

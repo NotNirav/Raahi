@@ -175,6 +175,7 @@ export function VoiceInputButton({
     <div className={`inline-flex flex-col items-start gap-1 ${className}`}>
       <button
         type="button"
+        data-testid="voice-input-button"
         onClick={handleToggle}
         disabled={disabled}
         aria-pressed={isListening}

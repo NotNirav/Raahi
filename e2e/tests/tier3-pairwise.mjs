@@ -4,6 +4,7 @@ import { PUNE_CORRIDORS, ROUTES } from '../lib/config.mjs';
 import { mockSpeechRecognition } from '../lib/browser.mjs';
 import {
   REGEX,
+  activeTrustScope,
   extractKpiNumber,
   findKpiCard,
   findPodCard,
@@ -113,7 +114,7 @@ export const tier3Tests = [
         await openReportConditionDrawer(page);
         await voiceInputButtons(page).first().click();
         await page.waitForTimeout(250);
-        const submitBtn = page.locator('form button[type="submit"], aside button, [role="dialog"] button').filter({ hasText: /submit|report|save|post/i }).last();
+        const submitBtn = page.locator('form button[type="submit"], aside button, [role="dialog"] button').filter({ hasText: /submit|report|save|post|publish/i }).last();
         await submitBtn.click();
         await page.waitForTimeout(400);
         assert.equal(await leafletMarkers(page).count(), before + 1);
@@ -433,7 +434,7 @@ export const tier3Tests = [
         // 4. Reload Tab 1 /pods and verify BOTH /pods AND Tier-2 SOS responder bridge unlock for Riya
         await tab1.reload({ waitUntil: 'networkidle' });
         await switchPersona(tab1, REGEX.personaRiya);
-        assert.match(await tab1.locator('header').innerText(), /Tier\s*2/i);
+        assert.match(await activeTrustScope(tab1).innerText(), /Tier\s*2/i);
 
         const coepPod = await findPodCard(tab1, /COEP Main Gate/i, /1\s*\/\s*4/);
         const joinBtn = coepPod.getByRole('button', { name: /\bjoin\b/i }).first();

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { BellRing, Copy, ShieldAlert, Users, X } from 'lucide-react';
+import { BellRing, ChevronDown, ChevronUp, Copy, ShieldAlert, Users, X } from 'lucide-react';
 import { usePersona } from '@/context/PersonaContext';
 import { raahiDb, subscribeTable } from '@/lib/supabase';
 import {
@@ -35,6 +35,7 @@ export function FloatingSOS() {
   const [alerts, setAlerts] = useState<SosAlert[]>([]);
   const [responders, setResponders] = useState<SosResponder[]>([]);
   const [copied, setCopied] = useState(false);
+  const [cardMinimized, setCardMinimized] = useState(false);
   const [dismissed, setDismissed] = useState<string[]>([]);
   const firedRef = useRef(false);
 
@@ -66,6 +67,7 @@ export function FloatingSOS() {
 
   const fireRedSos = useCallback(async () => {
     if (!activePersona) return;
+    setNotice(null);
     const pos = await currentPosition(activePersona.home_corridor);
     try {
       const alert = await raahiDb.createSosAlert({
@@ -121,6 +123,7 @@ export function FloatingSOS() {
 
   const startRed = () => {
     if (!activePersona || countdown !== null || myAlertId) return;
+    setNotice(null);
     firedRef.current = false;
     setCountdown(COUNTDOWN_SECONDS);
   };
@@ -258,12 +261,12 @@ export function FloatingSOS() {
         </div>
       )}
 
-      <div className="fixed bottom-20 right-4 z-40 flex flex-col items-end gap-2.5 md:bottom-6 md:right-6">
+      <div className="fixed bottom-16 right-3 left-3 sm:left-auto z-40 flex flex-col items-end gap-1.5 md:bottom-6 md:right-6 pointer-events-none">
         {countdown !== null && (
           <div
             role="alertdialog"
             data-testid="sos-countdown"
-            className="sense-glass-strong w-64 space-y-2.5 rounded-[26px] border-2 border-red-500 p-4 text-center shadow-2xl"
+            className="pointer-events-auto sense-glass-strong w-64 space-y-2.5 rounded-[26px] border-2 border-red-500 p-4 text-center shadow-2xl"
           >
             <p className="text-4xl font-extrabold text-red-600">{Math.max(countdown, 0)}</p>
             <p className="text-xs font-semibold text-[#1F1B24]">
@@ -282,59 +285,84 @@ export function FloatingSOS() {
         {myAlert && myAlert.alert_type === 'red_sos' && (
           <div
             data-testid="dispatch-card"
-            className="sense-glass-strong w-72 space-y-2.5 rounded-[26px] border-2 border-red-500 p-4 shadow-2xl"
+            className="pointer-events-auto sense-glass-strong w-full sm:w-80 space-y-1 rounded-[20px] border-2 border-red-500 p-2.5 shadow-2xl"
           >
-            <p className="text-sm font-extrabold text-red-700">{t('sos.dispatchCardTitle')}</p>
-            {myAlert.police_dispatch_id ? (
-              <div className="space-y-1 text-xs text-[#1F1B24]">
-                <p>
-                  <strong>{t('sos.cadTicketLabel')}:</strong> {myAlert.police_dispatch_id}
-                </p>
-                <p>
-                  <strong>{t('sos.etaLabel')}:</strong> {myAlert.police_eta_mins} min
-                </p>
-                {myAlert.sms_fallback_text && (
-                  <>
-                    <p className="pt-1 font-semibold">{t('sos.smsFallbackLabel')}</p>
-                    <code className="block break-words rounded-xl bg-[#1F1B24] p-2.5 text-[11px] text-emerald-300">
-                      {myAlert.sms_fallback_text}
-                    </code>
-                    <button
-                      type="button"
-                      onClick={() => void copySms(myAlert.sms_fallback_text as string)}
-                      className="inline-flex items-center gap-1 rounded-full bg-white px-3 py-1 font-bold text-[#9D174D] shadow-2xs cursor-pointer"
-                    >
-                      <Copy className="h-3 w-3" aria-hidden="true" />
-                      {copied ? 'Copied' : t('sos.copySmsButton')}
-                    </button>
-                  </>
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-extrabold text-red-700">{t('sos.dispatchCardTitle')}</p>
+              <button
+                type="button"
+                aria-label={cardMinimized ? 'Expand SOS card' : 'Minimize SOS card'}
+                onClick={() => setCardMinimized((v) => !v)}
+                className="rounded-full p-0.5 text-[#6C6474] hover:bg-white/70 cursor-pointer"
+              >
+                {cardMinimized ? (
+                  <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
+                ) : (
+                  <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
                 )}
-              </div>
-            ) : (
-              <p className="text-xs text-[#6C6474]">Contacting police dispatch…</p>
+              </button>
+            </div>
+            {!cardMinimized && (
+              <>
+                {myAlert.police_dispatch_id ? (
+                  <div className="space-y-1 text-[11px] text-[#1F1B24]">
+                    <p className="truncate">
+                      <strong>{t('sos.cadTicketLabel')}:</strong> {myAlert.police_dispatch_id} •{' '}
+                      <strong>{t('sos.etaLabel')}:</strong> {myAlert.police_eta_mins}m
+                    </p>
+                    {myAlert.sms_fallback_text && (
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <code className="w-full truncate rounded-lg bg-[#1F1B24] px-2 py-1 text-[10px] text-emerald-300">
+                          {myAlert.sms_fallback_text}
+                        </code>
+                        <button
+                          type="button"
+                          onClick={() => void copySms(myAlert.sms_fallback_text as string)}
+                          className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-0.5 text-[11px] font-bold text-[#9D174D] shadow-2xs cursor-pointer"
+                        >
+                          <Copy className="h-3 w-3" aria-hidden="true" />
+                          {copied ? 'Copied' : t('sos.copySmsButton')}
+                        </button>
+                        <a
+                          href={`sms:${encodeURIComponent(activePersona?.trusted_contact_phone || '+91112')}?body=${encodeURIComponent(myAlert.sms_fallback_text)}`}
+                          className="inline-flex items-center gap-1 rounded-full bg-[#1F1B24] px-2.5 py-0.5 text-[11px] font-bold text-white shadow-2xs"
+                        >
+                          Send 2G SMS
+                        </a>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <p className="text-xs text-[#6C6474]">Contacting police dispatch…</p>
+                )}
+              </>
             )}
-            <p
-              data-testid="peers-en-route"
-              className="flex items-center gap-1 text-xs font-bold text-[#059669]"
-            >
-              <Users className="h-4 w-4" aria-hidden="true" />
-              {myResponders.length} {t('sos.peersEnRouteLabel')}
-              {myResponders.length > 0 && ` — ${myResponders.map((r) => r.responder_name).join(', ')}`}
-            </p>
-            <button
-              type="button"
-              onClick={() => void resolveMine()}
-              className="w-full rounded-full bg-[#059669] px-4 py-2 text-xs font-bold text-white cursor-pointer"
-            >
-              {t('sos.resolveButton')}
-            </button>
+            <div className="flex items-center justify-between gap-2 pt-0.5">
+              <p
+                data-testid="peers-en-route"
+                className="flex items-center gap-1 text-[11px] font-bold text-[#059669] truncate"
+              >
+                <Users className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span className="truncate">
+                  {myResponders.length} {t('sos.peersEnRouteLabel')}
+                  {myResponders.length > 0 && ` — ${myResponders.map((r) => r.responder_name).join(', ')}`}
+                </span>
+              </p>
+              <button
+                type="button"
+                onClick={() => void resolveMine()}
+                className="shrink-0 rounded-full bg-[#059669] px-3 py-1 text-[11px] font-bold text-white cursor-pointer"
+              >
+                {t('sos.resolveButton')}
+              </button>
+            </div>
           </div>
         )}
 
         {notice && (
           <div
             role="status"
-            className="sense-glass-strong flex max-w-xs items-start gap-2 rounded-2xl px-3.5 py-2.5 text-xs text-[#1F1B24] shadow-lg"
+            className="pointer-events-auto sense-glass-strong flex max-w-xs items-start gap-2 rounded-2xl px-3.5 py-2.5 text-xs text-[#1F1B24] shadow-lg"
           >
             <span className="flex-1 leading-relaxed">{notice}</span>
             <button
@@ -348,24 +376,26 @@ export function FloatingSOS() {
           </div>
         )}
 
-        <div className="flex items-center gap-2 rounded-full sense-glass p-1.5 shadow-xl">
-          <button
-            type="button"
-            onClick={() => void sendYellow()}
-            className="inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-full bg-[#D97706] px-4 py-2.5 text-xs font-bold text-white shadow-sm transition-all hover:bg-amber-700 sm:text-sm"
-          >
-            <BellRing className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>{t('sos.yellowButton')}</span>
-          </button>
-          <button
-            type="button"
-            onClick={startRed}
-            className="inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-full bg-[#DC2626] px-4 py-2.5 text-xs font-bold text-white shadow-sm transition-all hover:bg-red-700 sm:text-sm"
-          >
-            <ShieldAlert className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>{t('sos.redButton')}</span>
-          </button>
-        </div>
+        {!(myAlert && myAlert.alert_type === 'red_sos') && (
+          <div className="pointer-events-auto flex items-center gap-2 rounded-full sense-glass p-1.5 shadow-xl">
+            <button
+              type="button"
+              onClick={() => void sendYellow()}
+              className="inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-full bg-[#D97706] px-4 py-2.5 text-xs font-bold text-white shadow-sm transition-all hover:bg-amber-700 sm:text-sm"
+            >
+              <BellRing className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>{t('sos.yellowButton')}</span>
+            </button>
+            <button
+              type="button"
+              onClick={startRed}
+              className="inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-full bg-[#DC2626] px-4 py-2.5 text-xs font-bold text-white shadow-sm transition-all hover:bg-red-700 sm:text-sm"
+            >
+              <ShieldAlert className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>{t('sos.redButton')}</span>
+            </button>
+          </div>
+        )}
       </div>
     </>
   );

@@ -1,12 +1,13 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import {
   Building2,
   EyeOff,
   Lock,
+  LogOut,
   Map as MapIcon,
   MessageCircleHeart,
   Users,
@@ -16,6 +17,7 @@ import FloatingSOS from '@/components/FloatingSOS';
 import TrustBadge from '@/components/TrustBadge';
 import { usePersona } from '@/context/PersonaContext';
 import type { TranslationKey } from '@/lib/i18n';
+import { getMemberCode } from '@/lib/memberId';
 import { isSupabaseConfigured } from '@/lib/supabase';
 import type { LanguageCode } from '@/types/raahi';
 
@@ -26,7 +28,7 @@ interface NavItem {
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { href: '/', labelKey: 'nav.hub', icon: MessageCircleHeart },
+  { href: '/hub', labelKey: 'nav.hub', icon: MessageCircleHeart },
   { href: '/pods', labelKey: 'nav.pods', icon: Users },
   { href: '/map', labelKey: 'nav.map', icon: MapIcon },
   { href: '/vault', labelKey: 'nav.vault', icon: Lock },
@@ -41,11 +43,15 @@ const LANG_OPTIONS: Array<{ code: LanguageCode; label: string }> = [
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
   const {
     personas,
     activePersona,
     isLoadingPersonas,
+    isAuthenticated,
+    isAuthReady,
     switchPersona,
+    logout,
     lang,
     setLang,
     t,
@@ -53,7 +59,57 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     toggleCamouflage,
   } = usePersona();
 
+  const isLandingRoute = pathname === '/';
   const cloudConnected = isSupabaseConfigured();
+  const signingOutRef = useRef(false);
+
+  useEffect(() => {
+    if (isLandingRoute) {
+      signingOutRef.current = false;
+      return;
+    }
+    if (isAuthReady && !isAuthenticated && !signingOutRef.current) {
+      router.replace(`/?login=1&next=${encodeURIComponent(pathname || '/hub')}`);
+    }
+  }, [isLandingRoute, isAuthReady, isAuthenticated, pathname, router]);
+
+  if (isLandingRoute) {
+    return (
+      <>
+        <div
+          className="min-h-screen flex flex-col text-[#1F1B24]"
+          aria-hidden={isCamouflaged}
+          inert={isCamouflaged}
+        >
+          {children}
+        </div>
+        <CamouflageOverlay />
+      </>
+    );
+  }
+
+  if (!isAuthReady || !isAuthenticated) {
+    return (
+      <>
+        <div className="min-h-screen flex items-center justify-center p-6 text-[#1F1B24]">
+          <div className="sense-glass rounded-[28px] px-7 py-6 text-center space-y-2 max-w-sm w-full">
+            <span className="sense-orb mx-auto block h-10 w-10 rounded-full" aria-hidden="true" />
+            <p className="text-sm font-bold text-[#1F1B24]">Raahi Member Verification</p>
+            <p className="text-xs text-[#6C6474]">
+              Please log in with your individual Raahi ID on the home page to enter.
+            </p>
+          </div>
+        </div>
+        <CamouflageOverlay />
+      </>
+    );
+  }
+
+  const handleSignOut = () => {
+    signingOutRef.current = true;
+    logout();
+    router.push('/');
+  };
 
   return (
     <>
@@ -63,7 +119,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         inert={isCamouflaged}
       >
         {/* Top Utility Header */}
-        <header className="sticky top-0 z-30 px-3 pt-3 sm:px-6">
+        <header data-testid="app-header" className="sticky top-0 z-30 px-3 pt-3 sm:px-6">
           <div className="mx-auto max-w-7xl sense-glass rounded-full px-4 py-2 sm:px-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               {/* Mobile Brand + Desktop Tagline */}
@@ -155,6 +211,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <EyeOff className="h-3.5 w-3.5 text-[#9D174D]" aria-hidden="true" />
                   <span className="hidden lg:inline">{t('header.camouflageButton')}</span>
                 </button>
+
+                <button
+                  type="button"
+                  onClick={handleSignOut}
+                  title="Sign out to switch Raahi Member ID"
+                  aria-label="Sign out"
+                  className="inline-flex items-center gap-1 rounded-full border border-white/90 bg-white/75 px-3 py-1.5 text-xs font-semibold text-[#5C5563] hover:text-[#1F1B24] hover:bg-white transition-colors cursor-pointer min-h-[34px] shadow-2xs"
+                >
+                  <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span className="hidden sm:inline">Switch ID</span>
+                </button>
               </div>
             </div>
           </div>
@@ -177,8 +244,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 {NAV_ITEMS.map((item) => {
                   const Icon = item.icon;
                   const isActive =
-                    item.href === '/'
-                      ? pathname === '/'
+                    item.href === '/hub'
+                      ? pathname.startsWith('/hub')
                       : pathname.startsWith(item.href);
                   return (
                     <Link
@@ -202,7 +269,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
 
             {activePersona && (
-              <div className="sense-glass rounded-[28px] p-4 space-y-2.5">
+              <div data-testid="active-trust-badge" className="sense-glass rounded-[28px] p-4 space-y-2.5">
                 <div className="flex items-center gap-2.5">
                   <span className="sense-orb h-8 w-8 rounded-full shrink-0" aria-hidden="true" />
                   <div className="min-w-0">
@@ -210,7 +277,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       {activePersona.display_name}
                     </p>
                     <p className="truncate text-[11px] text-[#6C6474]">
-                      {activePersona.home_corridor}
+                      {getMemberCode(activePersona)} · {activePersona.home_corridor}
                     </p>
                   </div>
                 </div>
@@ -221,7 +288,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
           <main className="min-w-0 flex-1">
             {activePersona && (
-              <div className="mb-4 flex md:hidden flex-wrap items-center justify-between gap-2 sense-glass rounded-2xl px-3.5 py-2.5">
+              <div data-testid="active-trust-badge" className="mb-4 flex md:hidden flex-wrap items-center justify-between gap-2 sense-glass rounded-2xl px-3.5 py-2.5">
                 <TrustBadge profile={activePersona} showVouchButton compact />
               </div>
             )}
@@ -238,8 +305,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             {NAV_ITEMS.map((item) => {
               const Icon = item.icon;
               const isActive =
-                item.href === '/'
-                  ? pathname === '/'
+                item.href === '/hub'
+                  ? pathname.startsWith('/hub')
                   : pathname.startsWith(item.href);
               return (
                 <Link

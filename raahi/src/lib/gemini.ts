@@ -18,7 +18,7 @@ const GEMINI_MODELS = [
   'gemini-3.7-flash',
 ] as const;
 
-const GEMINI_TIMEOUT_MS = 6500;
+const GEMINI_TIMEOUT_MS = 12000;
 
 function getGeminiClient(): GoogleGenAI | null {
   const apiKey = process.env.GEMINI_API_KEY?.trim() ?? '';
@@ -320,25 +320,29 @@ function isAlreadyCoveredByExistingTicket(
   );
 }
 
+/** Excludes positive street confirmations so they never become municipal repair tickets. */
+function isActionableHazard(
+  hazard: CivicClusterRequest['hazards'][number] | null | undefined
+): boolean {
+  if (!hazard || typeof hazard !== 'object') return false;
+  if (typeof hazard.corridor !== 'string' || typeof hazard.category !== 'string') {
+    return false;
+  }
+  if (!hazard.corridor.trim() || !hazard.category.trim()) return false;
+  const description = typeof hazard.description === 'string' ? hazard.description.trim() : '';
+  return !/^positive\b/i.test(description);
+}
+
 function buildDeterministicClusters(input: CivicClusterRequest): CivicClusterResponse {
   const groups = new Map<
     string,
     { corridor: string; category: string; items: CivicClusterRequest['hazards'] }
   >();
-  const hazards = Array.isArray(input.hazards) ? input.hazards : [];
+  const hazards = Array.isArray(input.hazards) ? input.hazards.filter(isActionableHazard) : [];
 
   for (const hazard of hazards) {
-    if (
-      !hazard ||
-      typeof hazard !== 'object' ||
-      typeof hazard.corridor !== 'string' ||
-      typeof hazard.category !== 'string'
-    ) {
-      continue;
-    }
     const cleanCorridor = hazard.corridor.trim();
     const cleanCategory = hazard.category.trim();
-    if (!cleanCorridor || !cleanCategory) continue;
     if (isAlreadyCoveredByExistingTicket(cleanCorridor, cleanCategory, input.existingTickets)) {
       continue;
     }
@@ -389,7 +393,14 @@ function buildDeterministicClusters(input: CivicClusterRequest): CivicClusterRes
 export async function clusterCivicHazards(
   input: CivicClusterRequest
 ): Promise<CivicClusterResponse> {
-  const fallback = buildDeterministicClusters(input);
+  const actionableHazards = Array.isArray(input.hazards)
+    ? input.hazards.filter(isActionableHazard)
+    : [];
+  const filteredInput: CivicClusterRequest = {
+    ...input,
+    hazards: actionableHazards,
+  };
+  const fallback = buildDeterministicClusters(filteredInput);
   if (fallback.clusters.length === 0) {
     return { clusters: [] };
   }
@@ -400,7 +411,7 @@ export async function clusterCivicHazards(
     'Skip any (corridor, category) pair already covered by an active existing ticket.',
     'Return strict JSON: { "clusters": [{ "corridor": string, "title": string, "category": string, "report_count": number, "severity": "low"|"medium"|"high"|"critical", "assigned_org": string }] }',
     `Input: ${JSON.stringify({
-      hazards: input.hazards.map((h) => ({
+      hazards: actionableHazards.map((h) => ({
         corridor: h.corridor,
         category: h.category,
         severity: h.severity,
