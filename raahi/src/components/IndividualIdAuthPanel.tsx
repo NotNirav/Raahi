@@ -86,6 +86,10 @@ export default function IndividualIdAuthPanel({
 
   // Moderator verification request state
   const [moderatorNote, setModeratorNote] = useState('');
+  const [mobileNumber, setMobileNumber] = useState('');
+  const [idProofType, setIdProofType] = useState('College / Hostel ID');
+  const [idProofNumber, setIdProofNumber] = useState('');
+  const [referenceContact, setReferenceContact] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   const matchedProfile: Profile | null = useMemo(() => {
@@ -236,12 +240,37 @@ export default function IndividualIdAuthPanel({
         setError(`Enter the 6-digit UIDAI verification OTP (demo OTP: ${DEMO_AADHAAR_OTP}).`);
         return;
       }
-    } else if (moderatorNote.trim().length < 6) {
-      setError(
-        'Provide a short campus/hostel/local reference note so a Tier-3 Local Moderator can verify you.'
-      );
-      return;
+    } else {
+      const digits = mobileNumber.replace(/\D/g, '').replace(/^91/, '');
+      if (!/^[6-9]\d{9}$/.test(digits)) {
+        setError('Enter a valid 10-digit Indian mobile number so the moderator can reach you.');
+        return;
+      }
+      if (idProofNumber.trim().length < 4) {
+        setError('Enter your college / hostel / workplace ID number (at least 4 characters).');
+        return;
+      }
+      if (referenceContact.trim().length < 6) {
+        setError('Add a reference person (name and phone) who can confirm you, e.g. hostel warden or batchmate.');
+        return;
+      }
+      if (moderatorNote.trim().length < 6) {
+        setError(
+          'Provide a short campus/hostel/local reference note so a Tier-3 Local Moderator can verify you.'
+        );
+        return;
+      }
     }
+
+    const structuredModeratorNote =
+      verifyMethod === 'moderator'
+        ? [
+            `Mobile: +91-${mobileNumber.replace(/\D/g, '').replace(/^91/, '')}`,
+            `ID (${idProofType}): ${idProofNumber.trim()}`,
+            `Reference: ${referenceContact.trim()}`,
+            `Note: ${moderatorNote.trim()}`,
+          ].join(' | ')
+        : null;
 
     setSubmitting(true);
     try {
@@ -254,7 +283,7 @@ export default function IndividualIdAuthPanel({
         aadhaar_verified: verifyMethod === 'aadhaar',
         aadhaar_last4:
           verifyMethod === 'aadhaar' ? getMaskedAadhaarLast4(aadhaarInput) : null,
-        moderator_note: verifyMethod === 'moderator' ? moderatorNote.trim() : null,
+        moderator_note: structuredModeratorNote,
       });
 
       if (result.entered) {
@@ -845,7 +874,57 @@ export default function IndividualIdAuthPanel({
               )}
             </div>
           ) : (
-            <div className="rounded-2xl border border-rose-200/80 bg-white/75 p-4 space-y-2">
+            <div className="rounded-2xl border border-rose-200/80 bg-white/75 p-4 space-y-3">
+              <p className="text-xs font-bold text-[#1F1B24]">
+                Identity details for Tier-3 Moderator review (shared only with moderators)
+              </p>
+              <div className="grid gap-2.5 sm:grid-cols-2">
+                <label className="block text-[11px] font-semibold text-[#6C6474]">
+                  Mobile Number *
+                  <input
+                    id="raahi-mod-mobile"
+                    type="tel"
+                    inputMode="numeric"
+                    value={mobileNumber}
+                    onChange={(e) => setMobileNumber(e.target.value)}
+                    placeholder="10-digit mobile, e.g. 98XXXXXX10"
+                    className="mt-1 w-full rounded-2xl border border-white bg-white px-3.5 py-2 text-xs text-[#1F1B24] outline-none focus:border-[#9D174D]"
+                  />
+                </label>
+                <label className="block text-[11px] font-semibold text-[#6C6474]">
+                  ID Proof Type *
+                  <select
+                    value={idProofType}
+                    onChange={(e) => setIdProofType(e.target.value)}
+                    className="mt-1 w-full rounded-2xl border border-white bg-white px-3 py-2 text-xs text-[#1F1B24] outline-none"
+                  >
+                    <option>College / Hostel ID</option>
+                    <option>Employer / Office ID</option>
+                    <option>PG Rent Agreement No.</option>
+                    <option>Voter ID / Driving Licence</option>
+                  </select>
+                </label>
+                <label className="block text-[11px] font-semibold text-[#6C6474]">
+                  ID Number *
+                  <input
+                    id="raahi-mod-idnumber"
+                    value={idProofNumber}
+                    onChange={(e) => setIdProofNumber(e.target.value)}
+                    placeholder="e.g. COEP/21/IT/0457"
+                    className="mt-1 w-full rounded-2xl border border-white bg-white px-3.5 py-2 text-xs text-[#1F1B24] outline-none focus:border-[#9D174D]"
+                  />
+                </label>
+                <label className="block text-[11px] font-semibold text-[#6C6474]">
+                  Reference Person (name &amp; phone) *
+                  <input
+                    id="raahi-mod-reference"
+                    value={referenceContact}
+                    onChange={(e) => setReferenceContact(e.target.value)}
+                    placeholder="e.g. Hostel warden Mrs. Joshi 98XXXXXX22"
+                    className="mt-1 w-full rounded-2xl border border-white bg-white px-3.5 py-2 text-xs text-[#1F1B24] outline-none focus:border-[#9D174D]"
+                  />
+                </label>
+              </div>
               <label htmlFor="raahi-mod-note" className="block text-xs font-bold text-[#1F1B24]">
                 Local Corridor Reference for Tier-3 Moderator Review
               </label>

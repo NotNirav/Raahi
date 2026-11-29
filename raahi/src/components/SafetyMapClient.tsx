@@ -24,7 +24,7 @@ const HAZARD_COLORS: Record<string, string> = {
 
 function badge(color: string, svgHtml: string, size = 30): L.DivIcon {
   return L.divIcon({
-    className: 'leaflet-div-icon',
+    className: 'raahi-pin',
     iconSize: [size, size],
     iconAnchor: [size / 2, size / 2],
     html: `<div style="width:${size}px;height:${size}px;border-radius:9999px;background:${color};color:#fff;display:flex;align-items:center;justify-content:center;line-height:0;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35)">${svgHtml}</div>`,
@@ -66,6 +66,43 @@ function hoursLeft(iso: string): number {
   return Math.max(0, Math.round((ts - Date.now()) / 3600000));
 }
 
+/**
+ * Declutter: nudge markers that sit closer than MIN_SEP degrees apart so
+ * pins never stack on top of each other (display-only, data is untouched).
+ */
+const MIN_SEP = 0.0019;
+function declutter(points: Array<{ lat: number; lng: number }>): Array<[number, number]> {
+  const lngScale = 0.95;
+  const pos = points.map((p) => ({ x: p.lng * lngScale, y: p.lat }));
+  for (let iter = 0; iter < 60; iter += 1) {
+    let moved = false;
+    for (let i = 0; i < pos.length; i += 1) {
+      for (let j = i + 1; j < pos.length; j += 1) {
+        let dx = pos[j].x - pos[i].x;
+        let dy = pos[j].y - pos[i].y;
+        let d = Math.hypot(dx, dy);
+        if (d >= MIN_SEP) continue;
+        if (d < 1e-9) {
+          const angle = ((i * 7 + j * 3) % 12) * (Math.PI / 6);
+          dx = Math.cos(angle);
+          dy = Math.sin(angle);
+          d = 1;
+        }
+        const push = (MIN_SEP - Math.hypot(pos[j].x - pos[i].x, pos[j].y - pos[i].y)) / 2 + 1e-6;
+        const ux = dx / d;
+        const uy = dy / d;
+        pos[i].x -= ux * push;
+        pos[i].y -= uy * push;
+        pos[j].x += ux * push;
+        pos[j].y += uy * push;
+        moved = true;
+      }
+    }
+    if (!moved) break;
+  }
+  return pos.map((p) => [p.y, p.x / lngScale] as [number, number]);
+}
+
 export default function SafetyMapClient({
   havens,
   hazards,
@@ -89,7 +126,7 @@ export default function SafetyMapClient({
     const initialLatLng: [number, number] = isValidLatLng(center.lat, center.lng)
       ? [center.lat, center.lng]
       : [18.5293, 73.8565];
-    const map = L.map(containerRef.current).setView(initialLatLng, 14);
+    const map = L.map(containerRef.current).setView(initialLatLng, 15);
     prevCenterRef.current = { lat: center.lat, lng: center.lng };
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       attribution: '&copy; OpenStreetMap contributors',
@@ -119,7 +156,7 @@ export default function SafetyMapClient({
     }
     prevCenterRef.current = { lat: center.lat, lng: center.lng };
     if (!isValidLatLng(center.lat, center.lng)) return;
-    mapRef.current?.flyTo([center.lat, center.lng], 14, { duration: 0.8 });
+    mapRef.current?.flyTo([center.lat, center.lng], 15, { duration: 0.8 });
   }, [center.lat, center.lng]);
 
   useEffect(() => {
@@ -127,17 +164,20 @@ export default function SafetyMapClient({
     if (!layer) return;
     layer.clearLayers();
 
-    havens.forEach((h) => {
-      if (!isValidLatLng(h.lat, h.lng)) return;
-      L.marker([h.lat, h.lng], { icon: badge('#059669', SAFE_HAVEN_SHIELD_SVG, 32) })
+    const validHavens = havens.filter((h) => isValidLatLng(h.lat, h.lng));
+    const validHazards = hazards.filter((hz) => isValidLatLng(hz.lat, hz.lng));
+    const spread = declutter([...validHavens, ...validHazards]);
+
+    validHavens.forEach((h, idx) => {
+      L.marker(spread[idx], { icon: badge('#059669', SAFE_HAVEN_SHIELD_SVG, 32) })
         .bindPopup(
           `<strong>${escapeHtml(h.name)}</strong><br/>24/7 Safe Haven &bull; ${escapeHtml(h.haven_type)}<br/><a href="tel:${escapeHtml(h.phone)}" style="color:#9D174D;font-weight:700;text-decoration:underline">${escapeHtml(h.phone)}</a>`
         )
         .addTo(layer);
     });
 
-    hazards.forEach((hz) => {
-      if (!isValidLatLng(hz.lat, hz.lng)) return;
+    validHazards.forEach((hz, hzIdx) => {
+      const spreadPos = spread[validHavens.length + hzIdx];
       const isPositive = hz.severity <= 2 || /^positive\b/i.test(hz.description);
       const dimmed =
         (preference === 'well_lit' && hz.category !== 'lighting') ||
@@ -146,7 +186,7 @@ export default function SafetyMapClient({
       const safeSeverity = Math.min(5, Math.max(1, Math.round(Number(hz.severity) || 3)));
       const color = isPositive ? '#0284C7' : (HAZARD_COLORS[hz.category] ?? '#D97706');
       const iconSvg = isPositive ? POSITIVE_CHECK_SVG : HAZARD_ALERT_SVG;
-      L.marker([hz.lat, hz.lng], {
+      L.marker(spreadPos, {
         icon: badge(color, iconSvg, dimmed ? 24 : 30),
         opacity: dimmed ? 0.45 : 1,
       })

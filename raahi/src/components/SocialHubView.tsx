@@ -439,10 +439,19 @@ export default function SocialHubView() {
                         <p className="text-xs font-bold text-[#1F1B24] truncate">
                           {applicant.display_name} ({getMemberCode(applicant)})
                         </p>
-                        <p className="text-[11px] text-[#6C6474] truncate">
+                        <p className="text-[11px] font-semibold text-[#6C6474]">
                           {applicant.home_corridor}
-                          {applicant.moderator_note ? ` · ${applicant.moderator_note}` : ''}
+                          {applicant.institution_name ? ` · ${applicant.institution_name}` : ''}
                         </p>
+                        {applicant.moderator_note && (
+                          <ul className="mt-1 space-y-0.5 text-[11px] text-[#3D3744]">
+                            {applicant.moderator_note.split(' | ').map((line) => (
+                              <li key={line} className="break-words">
+                                {line}
+                              </li>
+                            ))}
+                          </ul>
+                        )}
                       </div>
                       <div className="flex items-center gap-1.5">
                         <button

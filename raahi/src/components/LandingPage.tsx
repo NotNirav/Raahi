@@ -16,6 +16,7 @@ import {
   X,
 } from 'lucide-react';
 import IndividualIdAuthPanel from '@/components/IndividualIdAuthPanel';
+import LandingExtras from '@/components/LandingExtras';
 import { usePersona } from '@/context/PersonaContext';
 import { isSupabaseConfigured } from '@/lib/supabase';
 import { PUNE_CORRIDORS, type LanguageCode } from '@/types/raahi';
@@ -405,6 +406,8 @@ export default function LandingPage() {
           </div>
         </div>
       </section>
+
+      <LandingExtras />
 
       {/* BAND 03 — Individual Member ID Entry Portal */}
       <section id="login-portal" className="py-16 sm:py-22">

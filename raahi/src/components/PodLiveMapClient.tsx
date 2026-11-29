@@ -47,7 +47,7 @@ function makeMemberPin(initials: string, isSelf: boolean, isLive: boolean): L.Di
     ? `<span style="position:absolute;inset:-5px;border-radius:9999px;border:2px solid ${bg};opacity:0.45;animation:ping 1.8s cubic-bezier(0,0,0.2,1) infinite;"></span>`
     : '';
   return L.divIcon({
-    className: 'leaflet-div-icon',
+    className: 'raahi-pin',
     iconSize: [36, 36],
     iconAnchor: [18, 18],
     html: `<div style="position:relative;width:36px;height:36px;display:flex;align-items:center;justify-content:center;">${ring}<div style="position:relative;width:34px;height:34px;border-radius:9999px;background:${bg};color:#fff;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;letter-spacing:0.02em;border:2.5px solid #fff;box-shadow:0 3px 10px rgba(0,0,0,.3);line-height:1;">${escapeHtml(initials)}</div></div>`,
@@ -56,7 +56,7 @@ function makeMemberPin(initials: string, isSelf: boolean, isLive: boolean): L.Di
 
 function makeSimpleIcon(color: string, svgHtml: string, size = 26): L.DivIcon {
   return L.divIcon({
-    className: 'leaflet-div-icon',
+    className: 'raahi-pin',
     iconSize: [size, size],
     iconAnchor: [size / 2, size / 2],
     html: `<div style="width:${size}px;height:${size}px;border-radius:9999px;background:${color};color:#fff;display:flex;align-items:center;justify-content:center;line-height:0;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.3)">${svgHtml}</div>`,

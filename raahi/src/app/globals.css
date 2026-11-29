@@ -106,9 +106,70 @@ body {
   font-family: inherit;
 }
 
-.leaflet-div-icon {
-  background: transparent;
-  border: none;
+.leaflet-div-icon,
+.raahi-pin {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+.raahi-pin > div {
+  box-sizing: border-box;
+}
+
+/* Shared glass / button primitives used by Pods */
+.glass-card {
+  background: rgba(255, 255, 255, 0.62);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  border-radius: 28px;
+  box-shadow: 0 12px 36px -14px rgba(31, 27, 36, 0.1);
+}
+
+.btn-plum {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  border-radius: 9999px;
+  background: #9d174d;
+  color: #fff;
+  font-weight: 700;
+  box-shadow: 0 6px 16px -6px rgba(157, 23, 77, 0.5);
+  transition: background 0.15s ease, transform 0.1s ease;
+  cursor: pointer;
+}
+.btn-plum:hover {
+  background: #831843;
+}
+.btn-plum:active {
+  transform: scale(0.98);
+}
+.btn-plum:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.btn-ghost-glass {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.85);
+  border: 1px solid rgba(31, 27, 36, 0.12);
+  color: #3d3744;
+  font-weight: 700;
+  transition: background 0.15s ease;
+  cursor: pointer;
+}
+.btn-ghost-glass:hover {
+  background: #fff;
+}
+.btn-ghost-glass:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .leaflet-popup-content-wrapper {
