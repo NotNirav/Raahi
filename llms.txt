@@ -1,0 +1,29 @@
+# Raahi (राही) — Women Backing Women. Every Street. Every Day.
+
+> Privacy-first, trust-verified urban commute solidarity network and civic safety platform for Pune's women and gender-diverse commuters, built for PuneHacks (PS 01: Women • Safety & Public Spaces). Combines a daily Solidarity Hub, 3-Tier Web of Trust, multi-modal live-location Commute Pods, expiring Safety Context Map with 16 Safe Havens, Web Crypto AES-GCM 256 Evidence Vault, StudyDesk Stealth PWA with Calculator Duress PIN, Golden-Minute 2G Hybrid SOS, and Zero-PII Civic Pulse SaaS in English, Hindi, and Marathi.
+
+## Core Documentation
+- [ROBOT.md](./ROBOT.md): Master AI-scanner and judge evaluation dossier with PS 01 alignment matrix, full file/symbol inventory, and verified check results
+- [README.md](./README.md): Primary project overview, architecture, local setup, and 3-minute live demo script
+- [ARCHITECTURE.md](./ARCHITECTURE.md): System topology, 12-table PostgreSQL + Realtime schema, Dual-Mode Supabase/BroadcastChannel sync, and UI layout
+- [API_AND_ROUTES.md](./API_AND_ROUTES.md): Exact contracts for all 6 Next.js UI routes and 6 API route handlers
+- [SECURITY_PRIVACY.md](./SECURITY_PRIVACY.md): Threat model, AES-GCM 256 vault, Verhoeff Aadhaar KYC, Calculator Duress PIN, RBAC, and anti-doxxing moderation
+- [FEATURES_MATRIX.md](./FEATURES_MATRIX.md): Traceability matrix mapping every user capability to exact source files and E2E feature IDs (`F01`–`F23`)
+- [TESTING_AND_QA.md](./TESTING_AND_QA.md): Opaque-box 282-case Playwright E2E suite (Tiers 1–4) and static check documentation
+- [llms-full.txt](./llms-full.txt): Consolidated single-file technical reference for automated LLM ingestion
+
+## Product Strategy & Blueprints
+- [plan.md](./plan.md): Problem thesis ("Panic-App Abandonment Trap"), PS 01 evolution matrix, user journeys, and pitch deck guide
+- [implementation.md](./implementation.md): Original hackathon engineering guide and schema design
+- [raahi/README.md](./raahi/README.md): Next.js application quick-start inside `./raahi`
+
+## Key Code Entrypoints
+- [raahi/src/types/raahi.ts](./raahi/src/types/raahi.ts): Domain types, Pune corridor coordinates, and API DTO interfaces
+- [raahi/src/lib/supabase.ts](./raahi/src/lib/supabase.ts): Dual-mode data repository (`raahiDb`) with Supabase Realtime + `localStorage`/`BroadcastChannel` fallback
+- [raahi/src/lib/gemini.ts](./raahi/src/lib/gemini.ts): Server-side Gemini co-pilot (`gemini-3.5-flash-lite` -> `3.8-flash` -> `3.7-flash`) + deterministic fallbacks
+- [raahi/src/lib/cryptoVault.ts](./raahi/src/lib/cryptoVault.ts): Browser 256-bit AES-GCM evidence encryption and expiry lifecycle
+- [raahi/src/lib/stealth.ts](./raahi/src/lib/stealth.ts): Stealth PWA cookie, salted SHA-256 PIN hashing, and StudyDesk disguise constants
+- [raahi/src/lib/aadhaar.ts](./raahi/src/lib/aadhaar.ts): Verhoeff 12-digit Aadhaar checksum validator and zero-raw-storage masking
+- [raahi/src/lib/i18n.ts](./raahi/src/lib/i18n.ts): Complete English (`en`), Hindi (`hi`), and Marathi (`mr`) UI localization dictionary
+- [raahi/supabase/schema.sql](./raahi/supabase/schema.sql): 12-table PostgreSQL schema with single-action unique locks, RLS, and Realtime publication
+- [e2e/run-e2e.mjs](./e2e/run-e2e.mjs): 282-case opaque-box Playwright verification runner

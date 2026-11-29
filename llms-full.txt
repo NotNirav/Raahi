@@ -1,0 +1,104 @@
+# Raahi (SafeRoute) — Complete Technical & Product Context (`llms-full.txt`)
+
+## 1. Identity & Problem Statement
+- **Name:** Raahi (राही, "Fellow Traveler")
+- **Tagline:** "Women Backing Women. Every Street. Every Day."
+- **Track:** PuneHacks (Luma) — PS 01: Women • Safety & Public Spaces
+- **Live URL:** https://raahi-theta-five.vercel.app
+- **License:** Apache-2.0
+
+### Root Problem Addressed: The "Panic-App Abandonment Trap"
+Conventional women's safety apps fail because they are built as cold crisis utilities opened only during danger. Consequently:
+1. Crowdsourced safety maps go empty or stale.
+2. When an emergency happens, no active peers are nearby to bridge the 3–8 minute police arrival gap.
+3. Open forums without tiered verification expose users to impersonation, stalking, and doxxing.
+4. Pulling out an obvious safety app during harassment or having an abuser inspect a shared phone escalates danger.
+5. Street hazard reports rarely turn into trackable municipal or campus infrastructure repairs.
+
+### Raahi's Solution Architecture (3 Integrated Pillars + Cross-Cutting Stealth/Accessibility)
+1. **Pillar 1 — Daily Solidarity Hub (`/hub`), 3-Tier Web of Trust & Micro-Commute Pods (`/pods`):**
+   - Everyday community channels (*Daily Life*, *Wellness*, *Hostel & Career*, *Route Talk*) with Q&A reply threads and optional anonymity.
+   - Strict single-identity login (`RAAHI-01`..`RAAHI-09` codes) and People Search (`PeopleSearchModal.tsx`) exposing ONLY public non-anonymous activity.
+   - Dual verification onboarding:
+     - **Aadhaar e-KYC (`raahi/src/lib/aadhaar.ts`):** Verhoeff checksum validation (`D_TABLE`, `P_TABLE`) + OTP (`123456` in sandbox); raw Aadhaar number is never stored—only `aadhaar_verified` and `aadhaar_last4`. Grants immediate Tier 2.
+     - **Non-Aadhaar Moderator Path (`raahi/src/components/IndividualIdAuthPanel.tsx`):** Collects 10-digit Indian mobile number, ID proof type + number, reference contact, and local reference note; account remains locked at `pending_moderator` until approved into Tier 1 by a Tier-3 Local Moderator.
+   - **Trust Tiers:** Tier 1 (Observer) -> Tier 2 (Verified via Aadhaar or 2 distinct Tier-2+ peer vouches) -> Tier 3 (Local Moderator, Aadhaar-verified women promoted by moderators). Single-use unique constraints (`peer_vouches`, `post_supports`, `sos_responders`) prevent duplicate vouching, voting, or SOS responses.
+   - **Multi-Modal Micro-Commute Pods (`raahi/src/app/pods/page.tsx` & `PodLiveMapClient.tsx`):** Tier-2 gated `walking`, `two_wheeler`, and `four_wheeler` pods across 5 Pune corridors with meeting points, status check-in notes, shared Leaflet live map, browser `navigator.geolocation.watchPosition`, and stage-demo step simulation. Leaving a pod removes the seat and live `pod_locations` pin immediately.
+
+2. **Pillar 2 — Context Map (`/map`), StudyDesk Stealth PWA, AES-GCM Vault (`/vault`) & Golden-Minute Hybrid SOS:**
+   - **Safety Context Map (`raahi/src/app/map/page.tsx` & `SafetyMapClient.tsx`):** Interactive Leaflet + OpenStreetMap displaying 16 verified 24/7 Safe Havens (`pharmacy`, `cafe`, `hostel`, `campus_security`), time-expiring street condition pins (`6h`/`24h`/`48h`, both positive confirmations and negative cautions), route preference filters (`well_lit`, `active_crowd`, `accessible_transit`), iterative overlap decluttering (`declutter()` with `MIN_SEP = 0.0019`), AI Corridor Briefs, and a mandatory **Zero-Guarantee Safety Guardrail** (`"Community-informed context — no route is guaranteed safe."`).
+   - **StudyDesk Stealth Mode & Calculator Duress PIN (`raahi/src/lib/stealth.ts`, `CamouflageOverlay.tsx`, `StealthSettingsModal.tsx`, `/api/manifest`):**
+     - Triggers: `Esc` x2, 3 quick taps in the top-left corner, automatic `visibilitychange` background auto-hide, header button, or launch-straight-into-disguise toggle.
+     - Disguise workspace: Persistent CS lecture notes (CS-304 OS, CS-308 DBMS, CS-312 CN), editable/shuffleable flashcards, 25-minute Pomodoro timer, and working calculator.
+     - Dynamic PWA Manifest (`/api/manifest`): Reads the `raahi_stealth` cookie so "Install App" installs `StudyDesk — Lecture Notes` with neutral icons instead of Raahi branding.
+     - PIN Security: 4–8 digit PINs stored client-side as salted SHA-256 (`raahi-stealth:<pin>`). Setting an Unlock PIN removes the Exit button and disables `Esc` x2 reveal—only entering the Unlock PIN + `=` reveals Raahi. Entering the **Duress PIN** + `=` renders a normal calculator result while silently capturing GPS and dispatching a Red SOS + Police CAD ticket in the background.
+   - **Silent Evidence Vault (`raahi/src/app/vault/page.tsx` & `raahi/src/lib/cryptoVault.ts`):** Consent-gated audio (`MediaRecorder`) + GPS + note capture encrypted client-side with Web Crypto `AES-GCM` (256-bit key, random 12-byte IV per record) and auto-purged after `24h`, `7d`, or `30d`.
+   - **Golden-Minute Hybrid SOS (`raahi/src/components/FloatingSOS.tsx` & `/api/sos/dispatch`):**
+     - **Red SOS:** 5-second cancel countdown -> persists `sos_alerts` -> calls `/api/sos/dispatch` -> returns Pune Police Station, deterministic `PUN-CAD-XXXX` ticket, ETA, and `<=160`-char **2G SMS Fallback** (`SOS RAAHI | ...`) -> broadcasts to nearby Tier-2 peers via Supabase Realtime / `BroadcastChannel` so peers click `"I'm On My Way"` and update the live `"Peers En Route"` counter.
+     - **Yellow Ping:** Non-police peer check-in ping for uneasy moments.
+
+3. **Pillar 3 — Civic & Campus Safety Pulse (`/civic`):**
+   - **Strict Admin RBAC (`RAAHI-04`):** Admin account (`role === 'admin'`) is locked exclusively to `/civic` in `AppShell.tsx`; non-admins see `/civic` strictly read-only.
+   - **Zero-PII Guarantee:** Exposes zero personal identities, posts, live coordinates, or vault records.
+   - **AI Clustering & SLA Lifecycle (`/api/ai/civic-cluster`):** Filters out positive confirmations (`isActionableHazard`), skips `(corridor, category)` pairs with active tickets, clusters hazards into `civic_tickets` (`open` -> `acknowledged` -> `in_progress` -> `resolved`), and calculates live KPIs (Verified Reports Resolved, Median Time-to-Action, Active Hazard Hotspots, Community Confidence Index).
+
+4. **Cross-Cutting Multilingual & Low-Bandwidth Accessibility:**
+   - Full **EN / HI / MR** localization (`raahi/src/lib/i18n.ts`, 705 lines).
+   - **VoiceInputButton (`raahi/src/components/VoiceInputButton.tsx`):** Web Speech API (`en-IN`, `hi-IN`, `mr-IN`) with automatic `MediaRecorder` -> `POST /api/ai/transcribe` (Gemini multimodal speech-to-text) fallback when native speech recognition is unavailable or blocked.
+
+---
+
+## 2. Database Schema (`raahi/supabase/schema.sql`)
+12 PostgreSQL tables with Row-Level Security and Supabase Realtime publication:
+1. `profiles` — User identity, `role` (`commuter` | `admin`), `trust_tier` (`1` | `2` | `3`), `verification_method` (`aadhaar` | `moderator`), `verification_status` (`approved` | `pending_moderator` | `rejected`), `aadhaar_verified`, `aadhaar_last4`, `moderator_note`, `promoted_by`, `institution_name`, `vouch_count`, `home_corridor`, `trusted_contact_phone`.
+2. `peer_vouches` — Composite PK `(voucher_id, candidate_id)` + `CHECK (voucher_id <> candidate_id)`.
+3. `posts` — Hub posts (`daily_life`, `wellness`, `hostel_career`, `route_talk`), `is_anonymous`, `corridor`, `upvotes`.
+4. `post_supports` — Composite PK `(post_id, user_id)` preventing duplicate upvotes.
+5. `post_replies` — Threaded Q&A replies on posts with independent `is_anonymous`.
+6. `hazard_reports` — Time-expiring street condition pins (`lighting`, `harassment`, `footpath`, `transit`, `crowd`), `severity` 1–5, `expires_at`.
+7. `safe_havens` — 16 verified 24/7 physical refuge locations (`pharmacy`, `cafe`, `hostel`, `campus_security`).
+8. `commute_pods` — `pod_type` (`walking`, `two_wheeler`, `four_wheeler`), `meeting_point`, `member_ids UUID[]`, `max_members`, `status`.
+9. `pod_locations` — Live shared coordinates inside joined pods with `UNIQUE (pod_id, user_id)`.
+10. `sos_alerts` — `red_sos` / `yellow_ping`, `police_dispatch_id`, `police_eta_mins`, `sms_fallback_text`, `status`.
+11. `sos_responders` — Peer responders with `UNIQUE (alert_id, responder_id)` constraint.
+12. `civic_tickets` — Zero-PII SLA tickets (`open`, `acknowledged`, `in_progress`, `resolved`), `assigned_org`, `resolved_at`.
+
+---
+
+## 3. API Routes (`raahi/src/app/api/`)
+- `POST /api/ai/moderate`: `{ content }` -> `{ allowed, reason?, sanitized? }`. Deterministic phone/email/URL/doxxing/harassment regexes + Gemini JSON classification.
+- `POST /api/ai/corridor-brief`: `{ corridor, preference?, posts?, hazards? }` -> `{ summary, lightingStatus, crowdVitality, cautionPoints[], disclaimer }`.
+- `POST /api/ai/civic-cluster`: `{ hazards[], existingTickets? }` -> `{ clusters: [{ corridor, title, category, report_count, severity, assigned_org }] }`.
+- `POST /api/ai/transcribe`: `{ audio, mimeType?, lang? }` -> `{ text }` (returns `503` cleanly if Gemini unavailable).
+- `POST /api/sos/dispatch`: `{ alertId, userId, alertType, corridor, lat, lng, trustedPhone? }` -> `{ policeStation, cadTicketId, policeEtaMins, smsFallbackText }`.
+- `GET /api/manifest`: Cookie-driven (`raahi_stealth`) dynamic Web App Manifest (`Raahi` vs `StudyDesk`).
+
+All Gemini calls in `raahi/src/lib/gemini.ts` iterate `['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-3.7-flash']` with timeouts (12s JSON / 20s audio) and deterministic fallbacks.
+
+---
+
+## 4. Seeded Pune Corridors & Demo Identities
+- **Corridors (`PUNE_CORRIDORS`):**
+  1. `Shivajinagar / COEP` (`18.5293, 73.8565`)
+  2. `FC Road / Deccan` (`18.5204, 73.8415`)
+  3. `Kothrud` (`18.5074, 73.8077`)
+  4. `Viman Nagar` (`18.5679, 73.9143`)
+  5. `Hinjewadi IT Park` (`18.5913, 73.7389`)
+- **Seeded Personas (Passcode: `raahi2026`):**
+  - `RAAHI-01`: Ananya Deshmukh (Tier 3 Local Moderator, Aadhaar verified, COEP)
+  - `RAAHI-02`: Meera Kulkarni (Tier 2 Verified, Aadhaar verified, FC Road / Deccan)
+  - `RAAHI-03`: Riya Patil (Tier 1 Community Observer, 1 vouch, Kothrud)
+  - `RAAHI-04`: Pune Campus & Civic Admin (`role: 'admin'`, strictly scoped to `/civic`)
+  - `RAAHI-05`: Kavya Joshi (Tier 2, Symbiosis Viman Nagar)
+  - `RAAHI-06`: Sneha Gokhale (Tier 2, Hinjewadi Women in Tech Guild)
+  - `RAAHI-07`: Tanvi Shinde (Tier 1, FC Road PG student)
+  - `RAAHI-08`: Dr. Aarti Bhosale (Tier 3 Local Moderator, MIT-WPU Kothrud)
+  - `RAAHI-09`: Neha Kulkarni (`pending_moderator`, demonstrates Tier-3 approval queue)
+- **Sandbox Aadhaar:** `9999 4444 8883` (Verhoeff-valid) with OTP `123456`.
+
+---
+
+## 5. Verification Summary
+- `npx tsc --noEmit` inside `raahi/` -> **PASS**
+- `npm run lint` inside `raahi/` -> **PASS**
+- `node run-e2e.mjs --self-check` inside `e2e/` -> **PASS**: 282 tests audited across 4 tiers (`T1: 120`, `T2: 120`, `T3: 28`, `T4: 14`), 23/23 features (`F01`–`F23`), 5/5 gates (`G1`–`G5`), 0 `raahi/src` imports, Chrome + headless AES-GCM/BroadcastChannel/Geolocation smoke check passing.
