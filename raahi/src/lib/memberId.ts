@@ -1,5 +1,7 @@
 import type { Profile } from '@/types/raahi';
 
+export const DEMO_MEMBER_PASSCODE = 'raahi2026';
+
 const DETERMINISTIC_MEMBER_CODES: Record<string, string> = {
   '11111111-1111-1111-1111-111111111111': 'RAAHI-01',
   '22222222-2222-2222-2222-222222222222': 'RAAHI-02',
@@ -9,6 +11,7 @@ const DETERMINISTIC_MEMBER_CODES: Record<string, string> = {
   '66666666-6666-6666-6666-666666666666': 'RAAHI-06',
   '77777777-7777-7777-7777-777777777777': 'RAAHI-07',
   '88888888-8888-8888-8888-888888888888': 'RAAHI-08',
+  '99999999-9999-9999-9999-999999999999': 'RAAHI-09',
 };
 
 /** Returns a short human-readable Raahi individual member code for any profile. */
@@ -16,6 +19,11 @@ export function getMemberCode(profile: Pick<Profile, 'id'>): string {
   const mapped = DETERMINISTIC_MEMBER_CODES[profile.id];
   if (mapped) return mapped;
   return `RAAHI-${profile.id.replace(/-/g, '').slice(0, 6).toUpperCase()}`;
+}
+
+/** Checks whether a member code belongs to a seeded demo persona. */
+export function isSeededDemoMember(profileId: string): boolean {
+  return profileId in DETERMINISTIC_MEMBER_CODES;
 }
 
 /** Resolves a member code (e.g. RAAHI-01), UUID, phone, or display name to a loaded profile. */
@@ -33,20 +41,17 @@ export function resolveMemberByQuery(
       ? `raahi-${lower.padStart(2, '0')}`
       : lower;
 
-  // 1. Exact UUID or exact Member Code
   const exact = personas.find((p) => {
     const code = getMemberCode(p).toLowerCase();
     return p.id.toLowerCase() === lower || code === normalizedCode;
   });
   if (exact) return exact;
 
-  // 2. Exact display name match
   const exactName = personas.find(
     (p) => p.display_name.trim().toLowerCase() === lower
   );
   if (exactName) return exactName;
 
-  // 3. Partial match on UUID prefix, member code, display name, or phone suffix
   return (
     personas.find((p) => {
       const code = getMemberCode(p).toLowerCase();

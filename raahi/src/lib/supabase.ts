@@ -11,24 +11,33 @@ import {
   type CreatePostInput,
   type CreateSosAlertInput,
   type HazardReport,
+  type PeerVouch,
   type Post,
   type PostCategory,
+  type PostSupport,
   type Profile,
   type RaahiTableName,
   type SafeHaven,
   type SosAlert,
   type SosAlertStatus,
   type SosResponder,
+  type TrustTier,
   type UpdateSosAlertPatch,
+  type VerificationMethod,
+  type VerificationStatus,
 } from '@/types/raahi';
 
 const LOCAL_STORE_KEY = 'raahi_demo_store_v1';
+const LOCAL_ACTIONS_KEY = 'raahi_user_action_ledger_v1';
+const LOCAL_PROFILE_META_KEY = 'raahi_profile_meta_overlay_v1';
 const REALTIME_CHANNEL_NAME = 'raahi-realtime';
 const REALTIME_WINDOW_EVENT = 'raahi-realtime';
 
 interface LocalDemoStore {
   profiles: Profile[];
+  peer_vouches: PeerVouch[];
   posts: Post[];
+  post_supports: PostSupport[];
   hazard_reports: HazardReport[];
   safe_havens: SafeHaven[];
   commute_pods: CommutePod[];
@@ -87,9 +96,14 @@ function createSeedStore(): LocalDemoStore {
         id: '11111111-1111-1111-1111-111111111111',
         display_name: 'Ananya Deshmukh',
         role: 'commuter',
-        trust_tier: 2,
+        trust_tier: 3,
+        verification_method: 'aadhaar',
+        verification_status: 'approved',
+        aadhaar_verified: true,
+        aadhaar_last4: '4812',
         institution_name: 'COEP Technological University',
-        vouch_count: 4,
+        moderator_note: null,
+        vouch_count: 6,
         home_corridor: 'Shivajinagar / COEP',
         trusted_contact_phone: '+91-9822011111',
         created_at: isoOffsetFromNow(-720),
@@ -99,7 +113,12 @@ function createSeedStore(): LocalDemoStore {
         display_name: 'Meera Kulkarni',
         role: 'commuter',
         trust_tier: 2,
+        verification_method: 'aadhaar',
+        verification_status: 'approved',
+        aadhaar_verified: true,
+        aadhaar_last4: '3921',
         institution_name: 'FC Road Hostel Collective',
+        moderator_note: null,
         vouch_count: 5,
         home_corridor: 'FC Road / Deccan',
         trusted_contact_phone: '+91-9822022222',
@@ -110,7 +129,12 @@ function createSeedStore(): LocalDemoStore {
         display_name: 'Riya Patil',
         role: 'commuter',
         trust_tier: 1,
+        verification_method: 'moderator',
+        verification_status: 'approved',
+        aadhaar_verified: false,
+        aadhaar_last4: null,
         institution_name: null,
+        moderator_note: 'Verified by Kothrud hostel warden circle',
         vouch_count: 1,
         home_corridor: 'Kothrud',
         trusted_contact_phone: '+91-9822033333',
@@ -120,8 +144,13 @@ function createSeedStore(): LocalDemoStore {
         id: '44444444-4444-4444-4444-444444444444',
         display_name: 'Pune Campus & Civic Admin',
         role: 'admin',
-        trust_tier: 2,
+        trust_tier: 3,
+        verification_method: 'aadhaar',
+        verification_status: 'approved',
+        aadhaar_verified: true,
+        aadhaar_last4: '1000',
         institution_name: 'PMC & University Safety Cell',
+        moderator_note: null,
         vouch_count: 10,
         home_corridor: 'All Pune Corridors',
         trusted_contact_phone: '+91-2025501000',
@@ -132,7 +161,12 @@ function createSeedStore(): LocalDemoStore {
         display_name: 'Kavya Joshi',
         role: 'commuter',
         trust_tier: 2,
+        verification_method: 'aadhaar',
+        verification_status: 'approved',
+        aadhaar_verified: true,
+        aadhaar_last4: '7410',
         institution_name: 'Symbiosis Viman Nagar',
+        moderator_note: null,
         vouch_count: 6,
         home_corridor: 'Viman Nagar',
         trusted_contact_phone: '+91-9822044444',
@@ -143,7 +177,12 @@ function createSeedStore(): LocalDemoStore {
         display_name: 'Sneha Gokhale',
         role: 'commuter',
         trust_tier: 2,
+        verification_method: 'aadhaar',
+        verification_status: 'approved',
+        aadhaar_verified: true,
+        aadhaar_last4: '5502',
         institution_name: 'Hinjewadi Women in Tech Guild',
+        moderator_note: null,
         vouch_count: 7,
         home_corridor: 'Hinjewadi IT Park',
         trusted_contact_phone: '+91-9822055555',
@@ -154,7 +193,12 @@ function createSeedStore(): LocalDemoStore {
         display_name: 'Tanvi Shinde',
         role: 'commuter',
         trust_tier: 1,
+        verification_method: 'moderator',
+        verification_status: 'approved',
+        aadhaar_verified: false,
+        aadhaar_last4: null,
         institution_name: null,
+        moderator_note: 'FC Road PG student member',
         vouch_count: 0,
         home_corridor: 'FC Road / Deccan',
         trusted_contact_phone: '+91-9822066666',
@@ -164,14 +208,43 @@ function createSeedStore(): LocalDemoStore {
         id: '88888888-8888-8888-8888-888888888888',
         display_name: 'Dr. Aarti Bhosale',
         role: 'commuter',
-        trust_tier: 2,
+        trust_tier: 3,
+        verification_method: 'aadhaar',
+        verification_status: 'approved',
+        aadhaar_verified: true,
+        aadhaar_last4: '6631',
         institution_name: 'MIT-WPU Kothrud Safety Circle',
+        moderator_note: null,
         vouch_count: 8,
         home_corridor: 'Kothrud',
         trusted_contact_phone: '+91-9822077777',
         created_at: isoOffsetFromNow(-400),
       },
+      {
+        id: '99999999-9999-9999-9999-999999999999',
+        display_name: 'Neha Kulkarni',
+        role: 'commuter',
+        trust_tier: 1,
+        verification_method: 'moderator',
+        verification_status: 'pending_moderator',
+        aadhaar_verified: false,
+        aadhaar_last4: null,
+        institution_name: 'Symbiosis Viman Nagar PG Circle',
+        moderator_note: 'New PG resident near Viman Nagar Gate 2 — requesting local moderator verification.',
+        vouch_count: 0,
+        home_corridor: 'Viman Nagar',
+        trusted_contact_phone: '+91-9822088888',
+        created_at: isoOffsetFromNow(-2),
+      },
     ],
+    peer_vouches: [
+      {
+        voucher_id: '22222222-2222-2222-2222-222222222222',
+        candidate_id: '33333333-3333-3333-3333-333333333333',
+        created_at: isoOffsetFromNow(-24),
+      },
+    ],
+    post_supports: [],
     safe_havens: [
       {
         id: '10000000-0000-0000-0000-000000000001',
@@ -826,7 +899,9 @@ function readLocalStore(): LocalDemoStore {
     const seed = createSeedStore();
     return {
       profiles: Array.isArray(parsed.profiles) ? parsed.profiles : seed.profiles,
+      peer_vouches: Array.isArray(parsed.peer_vouches) ? parsed.peer_vouches : seed.peer_vouches,
       posts: Array.isArray(parsed.posts) ? parsed.posts : seed.posts,
+      post_supports: Array.isArray(parsed.post_supports) ? parsed.post_supports : seed.post_supports,
       hazard_reports: Array.isArray(parsed.hazard_reports) ? parsed.hazard_reports : seed.hazard_reports,
       safe_havens: Array.isArray(parsed.safe_havens) ? parsed.safe_havens : seed.safe_havens,
       commute_pods: Array.isArray(parsed.commute_pods) ? parsed.commute_pods : seed.commute_pods,
@@ -882,7 +957,9 @@ export function resetLocalDemoStore(): void {
   const seed = createSeedStore();
   const tables: RaahiTableName[] = [
     'profiles',
+    'peer_vouches',
     'posts',
+    'post_supports',
     'hazard_reports',
     'safe_havens',
     'commute_pods',
@@ -890,6 +967,8 @@ export function resetLocalDemoStore(): void {
     'sos_responders',
     'civic_tickets',
   ];
+  window.localStorage.removeItem(LOCAL_ACTIONS_KEY);
+  window.localStorage.removeItem(LOCAL_PROFILE_META_KEY);
   writeLocalStore(seed, tables);
 }
 
@@ -954,6 +1033,180 @@ export function subscribeTable(table: RaahiTableName, callback: () => void): () 
   };
 }
 
+const SEEDED_PROFILE_META: Record<
+  string,
+  Pick<
+    Profile,
+    'trust_tier' | 'verification_method' | 'verification_status' | 'aadhaar_verified' | 'aadhaar_last4' | 'moderator_note'
+  >
+> = {
+  '11111111-1111-1111-1111-111111111111': {
+    trust_tier: 3,
+    verification_method: 'aadhaar',
+    verification_status: 'approved',
+    aadhaar_verified: true,
+    aadhaar_last4: '4812',
+    moderator_note: null,
+  },
+  '22222222-2222-2222-2222-222222222222': {
+    trust_tier: 2,
+    verification_method: 'aadhaar',
+    verification_status: 'approved',
+    aadhaar_verified: true,
+    aadhaar_last4: '3921',
+    moderator_note: null,
+  },
+  '33333333-3333-3333-3333-333333333333': {
+    trust_tier: 1,
+    verification_method: 'moderator',
+    verification_status: 'approved',
+    aadhaar_verified: false,
+    aadhaar_last4: null,
+    moderator_note: 'Verified by Kothrud hostel warden circle',
+  },
+  '44444444-4444-4444-4444-444444444444': {
+    trust_tier: 3,
+    verification_method: 'aadhaar',
+    verification_status: 'approved',
+    aadhaar_verified: true,
+    aadhaar_last4: '1000',
+    moderator_note: null,
+  },
+  '55555555-5555-5555-5555-555555555555': {
+    trust_tier: 2,
+    verification_method: 'aadhaar',
+    verification_status: 'approved',
+    aadhaar_verified: true,
+    aadhaar_last4: '7410',
+    moderator_note: null,
+  },
+  '66666666-6666-6666-6666-666666666666': {
+    trust_tier: 2,
+    verification_method: 'aadhaar',
+    verification_status: 'approved',
+    aadhaar_verified: true,
+    aadhaar_last4: '5502',
+    moderator_note: null,
+  },
+  '77777777-7777-7777-7777-777777777777': {
+    trust_tier: 1,
+    verification_method: 'moderator',
+    verification_status: 'approved',
+    aadhaar_verified: false,
+    aadhaar_last4: null,
+    moderator_note: 'FC Road PG student member',
+  },
+  '88888888-8888-8888-8888-888888888888': {
+    trust_tier: 3,
+    verification_method: 'aadhaar',
+    verification_status: 'approved',
+    aadhaar_verified: true,
+    aadhaar_last4: '6631',
+    moderator_note: null,
+  },
+  '99999999-9999-9999-9999-999999999999': {
+    trust_tier: 1,
+    verification_method: 'moderator',
+    verification_status: 'pending_moderator',
+    aadhaar_verified: false,
+    aadhaar_last4: null,
+    moderator_note: 'New PG resident near Viman Nagar Gate 2 — requesting local moderator verification.',
+  },
+};
+
+function isMissingSchemaError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const e = error as { code?: string; message?: string };
+  const code = e.code ?? '';
+  const msg = (e.message ?? '').toLowerCase();
+  return (
+    code === '42P01' ||
+    code === '42703' ||
+    code === 'PGRST204' ||
+    code === '23514' ||
+    msg.includes('column') ||
+    msg.includes('relation') ||
+    msg.includes('constraint')
+  );
+}
+
+interface ActionLedger {
+  vouches: PeerVouch[];
+  supports: PostSupport[];
+}
+
+function readActionLedger(): ActionLedger {
+  if (typeof window === 'undefined') return { vouches: [], supports: [] };
+  try {
+    const raw = window.localStorage.getItem(LOCAL_ACTIONS_KEY);
+    if (!raw) return { vouches: [], supports: [] };
+    const parsed = JSON.parse(raw) as Partial<ActionLedger>;
+    return {
+      vouches: Array.isArray(parsed.vouches) ? parsed.vouches : [],
+      supports: Array.isArray(parsed.supports) ? parsed.supports : [],
+    };
+  } catch {
+    return { vouches: [], supports: [] };
+  }
+}
+
+function writeActionLedger(ledger: ActionLedger): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(LOCAL_ACTIONS_KEY, JSON.stringify(ledger));
+  } catch {
+    // ignore
+  }
+}
+
+function readProfileMetaOverlay(): Record<string, Partial<Profile>> {
+  if (typeof window === 'undefined') return {};
+  try {
+    const raw = window.localStorage.getItem(LOCAL_PROFILE_META_KEY);
+    return raw ? (JSON.parse(raw) as Record<string, Partial<Profile>>) : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveProfileMetaOverlay(profileId: string, patch: Partial<Profile>): void {
+  if (typeof window === 'undefined') return;
+  const cur = readProfileMetaOverlay();
+  cur[profileId] = { ...(cur[profileId] ?? {}), ...patch };
+  try {
+    window.localStorage.setItem(LOCAL_PROFILE_META_KEY, JSON.stringify(cur));
+  } catch {
+    // ignore
+  }
+}
+
+function enrichProfile(row: Profile): Profile {
+  const seedMeta = SEEDED_PROFILE_META[row.id];
+  const overlay = readProfileMetaOverlay()[row.id];
+  return {
+    ...row,
+    trust_tier: overlay?.trust_tier ?? (row.verification_status ? row.trust_tier : seedMeta?.trust_tier ?? row.trust_tier),
+    verification_method:
+      overlay?.verification_method ??
+      row.verification_method ??
+      seedMeta?.verification_method ??
+      (row.trust_tier >= 2 ? 'aadhaar' : 'moderator'),
+    verification_status:
+      overlay?.verification_status ??
+      row.verification_status ??
+      seedMeta?.verification_status ??
+      'approved',
+    aadhaar_verified:
+      overlay?.aadhaar_verified ??
+      row.aadhaar_verified ??
+      seedMeta?.aadhaar_verified ??
+      false,
+    aadhaar_last4: overlay?.aadhaar_last4 ?? row.aadhaar_last4 ?? seedMeta?.aadhaar_last4 ?? null,
+    moderator_note: overlay?.moderator_note ?? row.moderator_note ?? seedMeta?.moderator_note ?? null,
+    promoted_by: overlay?.promoted_by ?? row.promoted_by ?? null,
+  };
+}
+
 export async function getProfiles(): Promise<Profile[]> {
   const client = getSupabaseClient();
   if (client) {
@@ -962,9 +1215,17 @@ export async function getProfiles(): Promise<Profile[]> {
       .select('*')
       .order('created_at', { ascending: true });
     if (error) throw error;
-    return (data ?? []) as Profile[];
+    const rows = ((data ?? []) as Profile[]).map(enrichProfile);
+    // Ensure pending demo profile is visible in stage mode if live DB wasn't seeded with Neha yet
+    const seedPending = createSeedStore().profiles.find(
+      (p) => p.id === '99999999-9999-9999-9999-999999999999'
+    );
+    if (seedPending && !rows.some((r) => r.id === seedPending.id)) {
+      rows.push(enrichProfile(seedPending));
+    }
+    return rows;
   }
-  return cloneData(readLocalStore().profiles);
+  return cloneData(readLocalStore().profiles.map(enrichProfile));
 }
 
 export interface CreateProfileInput {
@@ -972,6 +1233,10 @@ export interface CreateProfileInput {
   home_corridor: string;
   institution_name?: string | null;
   trusted_contact_phone?: string;
+  verification_method: VerificationMethod;
+  aadhaar_verified?: boolean;
+  aadhaar_last4?: string | null;
+  moderator_note?: string | null;
 }
 
 export async function createProfile(input: CreateProfileInput): Promise<Profile> {
@@ -980,14 +1245,53 @@ export async function createProfile(input: CreateProfileInput): Promise<Profile>
     throw new Error('Display name is required.');
   }
 
+  const isAadhaarOk = input.verification_method === 'aadhaar' && Boolean(input.aadhaar_verified);
+  if (input.verification_method === 'aadhaar' && !isAadhaarOk) {
+    throw new Error('Aadhaar women verification must be completed before account creation.');
+  }
+
+  const initialTier: TrustTier = isAadhaarOk ? 2 : 1;
+  const initialStatus: VerificationStatus = isAadhaarOk ? 'approved' : 'pending_moderator';
+  const metaPatch: Partial<Profile> = {
+    trust_tier: initialTier,
+    verification_method: input.verification_method,
+    verification_status: initialStatus,
+    aadhaar_verified: isAadhaarOk,
+    aadhaar_last4: isAadhaarOk ? input.aadhaar_last4 ?? null : null,
+    moderator_note: input.moderator_note?.trim() || null,
+  };
+
   const client = getSupabaseClient();
   if (client) {
-    const { data, error } = await client
+    const fullInsert = {
+      display_name: displayName,
+      role: 'commuter',
+      trust_tier: initialTier,
+      verification_method: input.verification_method,
+      verification_status: initialStatus,
+      aadhaar_verified: isAadhaarOk,
+      aadhaar_last4: isAadhaarOk ? input.aadhaar_last4 ?? null : null,
+      moderator_note: input.moderator_note?.trim() || null,
+      institution_name: input.institution_name?.trim() || null,
+      vouch_count: 0,
+      home_corridor: input.home_corridor || 'FC Road / Deccan',
+      trusted_contact_phone: input.trusted_contact_phone?.trim() || '+91-9822000000',
+    };
+    const { data, error } = await client.from('profiles').insert(fullInsert).select('*').single();
+    if (!error && data) {
+      return enrichProfile(data as Profile);
+    }
+    if (error && !isMissingSchemaError(error)) {
+      throw error;
+    }
+
+    // Fallback insert for pre-migration Supabase schema
+    const { data: legacyData, error: legacyErr } = await client
       .from('profiles')
       .insert({
         display_name: displayName,
         role: 'commuter',
-        trust_tier: 1,
+        trust_tier: initialTier,
         institution_name: input.institution_name?.trim() || null,
         vouch_count: 0,
         home_corridor: input.home_corridor || 'FC Road / Deccan',
@@ -995,8 +1299,10 @@ export async function createProfile(input: CreateProfileInput): Promise<Profile>
       })
       .select('*')
       .single();
-    if (error) throw error;
-    return data as Profile;
+    if (legacyErr) throw legacyErr;
+    const created = legacyData as Profile;
+    saveProfileMetaOverlay(created.id, metaPatch);
+    return enrichProfile(created);
   }
 
   const store = readLocalStore();
@@ -1004,7 +1310,12 @@ export async function createProfile(input: CreateProfileInput): Promise<Profile>
     id: generateUuid(),
     display_name: displayName,
     role: 'commuter',
-    trust_tier: 1,
+    trust_tier: initialTier,
+    verification_method: input.verification_method,
+    verification_status: initialStatus,
+    aadhaar_verified: isAadhaarOk,
+    aadhaar_last4: isAadhaarOk ? input.aadhaar_last4 ?? null : null,
+    moderator_note: input.moderator_note?.trim() || null,
     institution_name: input.institution_name?.trim() || null,
     vouch_count: 0,
     home_corridor: input.home_corridor || 'FC Road / Deccan',
@@ -1016,39 +1327,230 @@ export async function createProfile(input: CreateProfileInput): Promise<Profile>
   return cloneData(profile);
 }
 
-export async function vouchProfile(profileId: string): Promise<Profile> {
+export async function getPeerVouches(): Promise<PeerVouch[]> {
   const client = getSupabaseClient();
   if (client) {
+    const { data, error } = await client.from('peer_vouches').select('*');
+    if (!error && data) {
+      return data as PeerVouch[];
+    }
+    if (error && !isMissingSchemaError(error)) throw error;
+    return readActionLedger().vouches;
+  }
+  return cloneData(readLocalStore().peer_vouches);
+}
+
+export async function getPostSupports(): Promise<PostSupport[]> {
+  const client = getSupabaseClient();
+  if (client) {
+    const { data, error } = await client.from('post_supports').select('*');
+    if (!error && data) {
+      return data as PostSupport[];
+    }
+    if (error && !isMissingSchemaError(error)) throw error;
+    return readActionLedger().supports;
+  }
+  return cloneData(readLocalStore().post_supports);
+}
+
+export async function vouchProfile(candidateId: string, voucherId?: string): Promise<Profile> {
+  if (voucherId && voucherId === candidateId) {
+    throw new Error('You cannot vouch for yourself.');
+  }
+
+  const client = getSupabaseClient();
+  if (client) {
+    if (voucherId) {
+      const profiles = await getProfiles();
+      const voucher = profiles.find((p) => p.id === voucherId);
+      if (!voucher || (voucher.trust_tier < 2 && voucher.role !== 'admin')) {
+        throw new Error('Only Tier-2 Verifiers or Tier-3 Local Moderators can vouch for peers.');
+      }
+      if (voucher.verification_status === 'pending_moderator' || voucher.verification_status === 'rejected') {
+        throw new Error('Pending accounts cannot vouch for members.');
+      }
+
+      const ledger = readActionLedger();
+      if (ledger.vouches.some((v) => v.voucher_id === voucherId && v.candidate_id === candidateId)) {
+        throw new Error('You have already vouched for this member.');
+      }
+
+      const { data: existingVouch, error: checkErr } = await client
+        .from('peer_vouches')
+        .select('*')
+        .eq('voucher_id', voucherId)
+        .eq('candidate_id', candidateId)
+        .maybeSingle();
+
+      if (!checkErr && existingVouch) {
+        throw new Error('You have already vouched for this member.');
+      }
+
+      if (!checkErr) {
+        const { error: insertErr } = await client
+          .from('peer_vouches')
+          .insert({ voucher_id: voucherId, candidate_id: candidateId });
+        if (insertErr) {
+          if (insertErr.code === '23505') {
+            throw new Error('You have already vouched for this member.');
+          }
+          if (!isMissingSchemaError(insertErr)) throw insertErr;
+        }
+      } else if (!isMissingSchemaError(checkErr)) {
+        throw checkErr;
+      }
+
+      ledger.vouches.push({
+        voucher_id: voucherId,
+        candidate_id: candidateId,
+        created_at: new Date().toISOString(),
+      });
+      writeActionLedger(ledger);
+    }
+
     const { data: current, error: fetchError } = await client
       .from('profiles')
       .select('*')
-      .eq('id', profileId)
+      .eq('id', candidateId)
       .single();
     if (fetchError) throw fetchError;
-    const profile = current as Profile;
+    const profile = enrichProfile(current as Profile);
     const nextVouchCount = profile.vouch_count + 1;
-    const nextTrustTier = nextVouchCount >= 2 ? 2 : profile.trust_tier;
+    const nextTrustTier: TrustTier =
+      profile.trust_tier === 3 ? 3 : nextVouchCount >= 2 ? 2 : profile.trust_tier;
     const { data: updated, error: updateError } = await client
       .from('profiles')
       .update({ vouch_count: nextVouchCount, trust_tier: nextTrustTier })
-      .eq('id', profileId)
+      .eq('id', candidateId)
       .select('*')
       .single();
     if (updateError) throw updateError;
-    return updated as Profile;
+    return enrichProfile(updated as Profile);
   }
 
   const store = readLocalStore();
-  const idx = store.profiles.findIndex((p) => p.id === profileId);
+  const idx = store.profiles.findIndex((p) => p.id === candidateId);
   if (idx === -1) {
-    throw new Error(`Profile not found: ${profileId}`);
+    throw new Error(`Profile not found: ${candidateId}`);
+  }
+  if (voucherId) {
+    const voucher = store.profiles.find((p) => p.id === voucherId);
+    if (!voucher || (voucher.trust_tier < 2 && voucher.role !== 'admin')) {
+      throw new Error('Only Tier-2 Verifiers or Tier-3 Local Moderators can vouch for peers.');
+    }
+    const already = store.peer_vouches.some(
+      (v) => v.voucher_id === voucherId && v.candidate_id === candidateId
+    );
+    if (already) {
+      throw new Error('You have already vouched for this member.');
+    }
+    store.peer_vouches.push({
+      voucher_id: voucherId,
+      candidate_id: candidateId,
+      created_at: new Date().toISOString(),
+    });
   }
   const current = store.profiles[idx];
   const nextVouchCount = current.vouch_count + 1;
   const updated: Profile = {
     ...current,
     vouch_count: nextVouchCount,
-    trust_tier: nextVouchCount >= 2 ? 2 : current.trust_tier,
+    trust_tier: current.trust_tier === 3 ? 3 : nextVouchCount >= 2 ? 2 : current.trust_tier,
+  };
+  store.profiles[idx] = updated;
+  writeLocalStore(store, ['profiles', 'peer_vouches']);
+  return cloneData(updated);
+}
+
+export async function reviewPendingMember(
+  profileId: string,
+  moderatorId: string,
+  decision: 'approved' | 'rejected'
+): Promise<Profile> {
+  const profiles = await getProfiles();
+  const moderator = profiles.find((p) => p.id === moderatorId);
+  if (!moderator || (moderator.trust_tier < 3 && moderator.role !== 'admin')) {
+    throw new Error('Only Tier-3 Local Moderators can approve or reject pending members.');
+  }
+
+  const target = profiles.find((p) => p.id === profileId);
+  if (!target) throw new Error('Applicant profile not found.');
+
+  const client = getSupabaseClient();
+  if (client) {
+    const { data, error } = await client
+      .from('profiles')
+      .update({ verification_status: decision })
+      .eq('id', profileId)
+      .select('*')
+      .single();
+    if (!error && data) {
+      saveProfileMetaOverlay(profileId, { verification_status: decision });
+      return enrichProfile(data as Profile);
+    }
+    if (error && !isMissingSchemaError(error) && error.code !== 'PGRST116') {
+      throw error;
+    }
+    saveProfileMetaOverlay(profileId, { verification_status: decision });
+    return enrichProfile({ ...target, verification_status: decision });
+  }
+
+  const store = readLocalStore();
+  const idx = store.profiles.findIndex((p) => p.id === profileId);
+  if (idx === -1) throw new Error('Applicant profile not found.');
+  const updated: Profile = {
+    ...store.profiles[idx],
+    verification_status: decision,
+  };
+  store.profiles[idx] = updated;
+  writeLocalStore(store, ['profiles']);
+  return cloneData(updated);
+}
+
+export async function promoteToModerator(
+  candidateId: string,
+  moderatorId: string
+): Promise<Profile> {
+  const profiles = await getProfiles();
+  const moderator = profiles.find((p) => p.id === moderatorId);
+  if (!moderator || (moderator.trust_tier < 3 && moderator.role !== 'admin')) {
+    throw new Error('Only Tier-3 Local Moderators or Admin can promote members to Tier 3.');
+  }
+  const candidate = profiles.find((p) => p.id === candidateId);
+  if (!candidate) throw new Error('Candidate not found.');
+  if (!candidate.aadhaar_verified || candidate.trust_tier < 2) {
+    throw new Error('Only Aadhaar-verified Tier-2 women can be promoted to Tier-3 Local Moderator.');
+  }
+  if (candidate.trust_tier === 3) {
+    return candidate;
+  }
+
+  const client = getSupabaseClient();
+  if (client) {
+    const { data, error } = await client
+      .from('profiles')
+      .update({ trust_tier: 3, promoted_by: moderatorId })
+      .eq('id', candidateId)
+      .select('*')
+      .single();
+    if (!error && data) {
+      saveProfileMetaOverlay(candidateId, { trust_tier: 3, promoted_by: moderatorId });
+      return enrichProfile(data as Profile);
+    }
+    if (error && !isMissingSchemaError(error)) {
+      throw error;
+    }
+    saveProfileMetaOverlay(candidateId, { trust_tier: 3, promoted_by: moderatorId });
+    return enrichProfile({ ...candidate, trust_tier: 3, promoted_by: moderatorId });
+  }
+
+  const store = readLocalStore();
+  const idx = store.profiles.findIndex((p) => p.id === candidateId);
+  if (idx === -1) throw new Error('Candidate not found.');
+  const updated: Profile = {
+    ...store.profiles[idx],
+    trust_tier: 3,
+    promoted_by: moderatorId,
   };
   store.profiles[idx] = updated;
   writeLocalStore(store, ['profiles']);
@@ -1120,9 +1622,46 @@ export async function createPost(input: CreatePostInput): Promise<Post> {
   return cloneData(post);
 }
 
-export async function upvotePost(postId: string): Promise<Post> {
+export async function upvotePost(postId: string, userId?: string): Promise<Post> {
   const client = getSupabaseClient();
   if (client) {
+    if (userId) {
+      const ledger = readActionLedger();
+      if (ledger.supports.some((s) => s.post_id === postId && s.user_id === userId)) {
+        throw new Error('You have already supported this post.');
+      }
+
+      const { data: existing, error: checkErr } = await client
+        .from('post_supports')
+        .select('*')
+        .eq('post_id', postId)
+        .eq('user_id', userId)
+        .maybeSingle();
+      if (!checkErr && existing) {
+        throw new Error('You have already supported this post.');
+      }
+      if (!checkErr) {
+        const { error: insertErr } = await client
+          .from('post_supports')
+          .insert({ post_id: postId, user_id: userId });
+        if (insertErr) {
+          if (insertErr.code === '23505') {
+            throw new Error('You have already supported this post.');
+          }
+          if (!isMissingSchemaError(insertErr)) throw insertErr;
+        }
+      } else if (!isMissingSchemaError(checkErr)) {
+        throw checkErr;
+      }
+
+      ledger.supports.push({
+        post_id: postId,
+        user_id: userId,
+        created_at: new Date().toISOString(),
+      });
+      writeActionLedger(ledger);
+    }
+
     const { data: current, error: fetchError } = await client
       .from('posts')
       .select('*')
@@ -1145,12 +1684,25 @@ export async function upvotePost(postId: string): Promise<Post> {
   if (idx === -1) {
     throw new Error(`Post not found: ${postId}`);
   }
+  if (userId) {
+    const already = store.post_supports.some(
+      (s) => s.post_id === postId && s.user_id === userId
+    );
+    if (already) {
+      throw new Error('You have already supported this post.');
+    }
+    store.post_supports.push({
+      post_id: postId,
+      user_id: userId,
+      created_at: new Date().toISOString(),
+    });
+  }
   const updated: Post = {
     ...store.posts[idx],
     upvotes: store.posts[idx].upvotes + 1,
   };
   store.posts[idx] = updated;
-  writeLocalStore(store, ['posts']);
+  writeLocalStore(store, ['posts', 'post_supports']);
   return cloneData(updated);
 }
 
@@ -1759,8 +2311,12 @@ export const raahiDb = {
   resetLocalDemoStore,
   getProfiles,
   createProfile,
+  getPeerVouches,
   vouchProfile,
+  reviewPendingMember,
+  promoteToModerator,
   getPosts,
+  getPostSupports,
   createPost,
   upvotePost,
   getHazardReports,

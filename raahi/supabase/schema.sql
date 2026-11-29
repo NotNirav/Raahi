@@ -1,17 +1,32 @@
 -- Enable UUID extension
 CREATE EXTENSION IF NOT EXISTS "pgcrypto";
 
--- 1. Profiles (Tiered Web of Trust + Demo Personas)
+-- 1. Profiles (Tiered Web of Trust: Tier 1 Community, Tier 2 Verifier, Tier 3 Local Moderator)
 CREATE TABLE IF NOT EXISTS profiles (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   display_name TEXT NOT NULL,
   role TEXT NOT NULL CHECK (role IN ('commuter', 'admin')) DEFAULT 'commuter',
-  trust_tier INT NOT NULL CHECK (trust_tier IN (1, 2)) DEFAULT 1,
+  trust_tier INT NOT NULL CHECK (trust_tier IN (1, 2, 3)) DEFAULT 1,
+  verification_method TEXT NOT NULL CHECK (verification_method IN ('aadhaar', 'moderator')) DEFAULT 'moderator',
+  verification_status TEXT NOT NULL CHECK (verification_status IN ('approved', 'pending_moderator', 'rejected')) DEFAULT 'approved',
+  aadhaar_verified BOOLEAN NOT NULL DEFAULT FALSE,
+  aadhaar_last4 TEXT,
+  moderator_note TEXT,
+  promoted_by UUID REFERENCES profiles(id) ON DELETE SET NULL,
   institution_name TEXT,
   vouch_count INT NOT NULL DEFAULT 0,
   home_corridor TEXT NOT NULL DEFAULT 'Shivajinagar / COEP',
   trusted_contact_phone TEXT NOT NULL DEFAULT '+91-9876543210',
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- 1b. Unique Peer Vouches (1 vouch per (voucher_id, candidate_id), no self-vouch)
+CREATE TABLE IF NOT EXISTS peer_vouches (
+  voucher_id UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+  candidate_id UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (voucher_id, candidate_id),
+  CHECK (voucher_id <> candidate_id)
 );
 
 -- 2. Solidarity Social Hub Posts
@@ -24,6 +39,14 @@ CREATE TABLE IF NOT EXISTS posts (
   content TEXT NOT NULL,
   upvotes INT NOT NULL DEFAULT 0,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- 2b. Unique Post Supports (1 support/upvote per (post_id, user_id))
+CREATE TABLE IF NOT EXISTS post_supports (
+  post_id UUID NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+  user_id UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (post_id, user_id)
 );
 
 -- 3. Time-Expiring Crowdsourced Hazard Reports
@@ -110,12 +133,14 @@ CREATE TABLE IF NOT EXISTS civic_tickets (
 
 -- Enable Realtime for live hackathon demo tables
 ALTER PUBLICATION supabase_realtime ADD TABLE
-  profiles, posts, hazard_reports, commute_pods, sos_alerts, sos_responders, civic_tickets;
+  profiles, peer_vouches, posts, post_supports, hazard_reports, commute_pods, sos_alerts, sos_responders, civic_tickets;
 
 -- Hackathon-friendly permissive RLS policies
 -- (Production note: replace with auth.uid() JWT claims & institutional RBAC)
 ALTER TABLE profiles ENABLE ROW LEVEL SECURITY;
+ALTER TABLE peer_vouches ENABLE ROW LEVEL SECURITY;
 ALTER TABLE posts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE post_supports ENABLE ROW LEVEL SECURITY;
 ALTER TABLE hazard_reports ENABLE ROW LEVEL SECURITY;
 ALTER TABLE safe_havens ENABLE ROW LEVEL SECURITY;
 ALTER TABLE commute_pods ENABLE ROW LEVEL SECURITY;
@@ -124,7 +149,9 @@ ALTER TABLE sos_responders ENABLE ROW LEVEL SECURITY;
 ALTER TABLE civic_tickets ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY "demo_all_profiles" ON profiles FOR ALL USING (true) WITH CHECK (true);
+CREATE POLICY "demo_all_peer_vouches" ON peer_vouches FOR ALL USING (true) WITH CHECK (true);
 CREATE POLICY "demo_all_posts" ON posts FOR ALL USING (true) WITH CHECK (true);
+CREATE POLICY "demo_all_post_supports" ON post_supports FOR ALL USING (true) WITH CHECK (true);
 CREATE POLICY "demo_all_hazards" ON hazard_reports FOR ALL USING (true) WITH CHECK (true);
 CREATE POLICY "demo_all_havens" ON safe_havens FOR ALL USING (true) WITH CHECK (true);
 CREATE POLICY "demo_all_pods" ON commute_pods FOR ALL USING (true) WITH CHECK (true);

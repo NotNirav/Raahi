@@ -427,12 +427,16 @@ export default function LandingPage() {
               </p>
               <ul className="space-y-2.5 pt-2 text-xs text-[#5C5563]">
                 <li className="flex items-start gap-2.5">
+                  <span className="mt-1.5 h-2 w-2 rounded-full bg-[#9D174D] shrink-0" aria-hidden="true" />
+                  <span><strong className="text-[#1F1B24]">Tier 3 Local Moderators</strong> (<code className="font-mono font-semibold text-[#1F1B24]">RAAHI-01, 08</code>): Top Aadhaar-verified women who approve pending signups &amp; elevate Tier-2 peers.</span>
+                </li>
+                <li className="flex items-start gap-2.5">
                   <span className="mt-1.5 h-2 w-2 rounded-full bg-[#059669] shrink-0" aria-hidden="true" />
-                  <span><strong className="text-[#1F1B24]">Tier-2 Verified IDs</strong> (<code className="font-mono font-semibold text-[#1F1B24]">RAAHI-01, 02, 04, 05, 06, 08</code>) unlock Pod creation &amp; SOS bridging immediately.</span>
+                  <span><strong className="text-[#1F1B24]">Tier 2 Verifiers</strong> (<code className="font-mono font-semibold text-[#1F1B24]">RAAHI-02, 05, 06</code> or new Aadhaar signups): Instant Pods, SOS Bridge, and 1 vouch per candidate.</span>
                 </li>
                 <li className="flex items-start gap-2.5">
                   <span className="mt-1.5 h-2 w-2 rounded-full bg-[#D97706] shrink-0" aria-hidden="true" />
-                  <span><strong className="text-[#1F1B24]">Tier-1 IDs</strong> (<code className="font-mono font-semibold text-[#1F1B24]">RAAHI-03</code> Riya, <code className="font-mono font-semibold text-[#1F1B24]">RAAHI-07</code> Tanvi, or new members) can post, view the map, and earn 2 peer vouches live.</span>
+                  <span><strong className="text-[#1F1B24]">Tier 1 Community &amp; Pending</strong> (<code className="font-mono font-semibold text-[#1F1B24]">RAAHI-03, 07</code> approved; <code className="font-mono font-semibold text-[#1F1B24]">RAAHI-09</code> awaits Moderator approval).</span>
                 </li>
               </ul>
             </div>

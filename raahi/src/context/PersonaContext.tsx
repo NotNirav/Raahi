@@ -11,25 +11,47 @@ import React, {
 import { translate, type TranslationKey } from '@/lib/i18n';
 import { getMemberCode } from '@/lib/memberId';
 import { raahiDb, subscribeTable, type CreateProfileInput } from '@/lib/supabase';
-import type { LanguageCode, Profile } from '@/types/raahi';
+import type { LanguageCode, PeerVouch, Post, PostSupport, Profile } from '@/types/raahi';
 
 const DEFAULT_PERSONA_ID = '11111111-1111-1111-1111-111111111111';
 const PERSONA_STORAGE_KEY = 'raahi_active_persona_v1';
 const SESSION_AUTH_STORAGE_KEY = 'raahi_session_auth_v1';
 const LANG_STORAGE_KEY = 'raahi_lang_v1';
 
+export interface RegisterResult {
+  profile: Profile;
+  memberCode: string;
+  entered: boolean;
+}
+
+export interface LoginResult {
+  ok: boolean;
+  reason?: 'not_found' | 'pending_moderator' | 'rejected';
+  profile?: Profile;
+}
+
 export interface PersonaContextValue {
   personas: Profile[];
   activePersona: Profile | null;
+  peerVouches: PeerVouch[];
+  postSupports: PostSupport[];
   isLoadingPersonas: boolean;
   isAuthenticated: boolean;
   isAuthReady: boolean;
-  switchPersona: (profileId: string) => void;
-  loginWithPersona: (profileId: string) => void;
-  registerAndLogin: (input: CreateProfileInput) => Promise<{ profile: Profile; memberCode: string }>;
+  loginWithPersona: (profileId: string) => LoginResult;
+  registerAccount: (input: CreateProfileInput) => Promise<RegisterResult>;
   logout: () => void;
   refreshPersonas: () => Promise<void>;
+  refreshLedgers: () => Promise<void>;
+  hasVouchedFor: (candidateId: string) => boolean;
+  hasSupportedPost: (postId: string) => boolean;
   vouchForPeer: (profileId: string) => Promise<Profile>;
+  supportPost: (postId: string) => Promise<Post>;
+  reviewPendingMember: (
+    profileId: string,
+    decision: 'approved' | 'rejected'
+  ) => Promise<Profile>;
+  promoteToModerator: (candidateId: string) => Promise<Profile>;
   lang: LanguageCode;
   setLang: (lang: LanguageCode) => void;
   t: (key: TranslationKey) => string;
@@ -44,6 +66,8 @@ const PersonaContext = createContext<PersonaContextValue | null>(null);
 
 export function PersonaProvider({ children }: { children: React.ReactNode }) {
   const [personas, setPersonas] = useState<Profile[]>([]);
+  const [peerVouches, setPeerVouches] = useState<PeerVouch[]>([]);
+  const [postSupports, setPostSupports] = useState<PostSupport[]>([]);
   const [activePersonaId, setActivePersonaId] = useState<string>(DEFAULT_PERSONA_ID);
   const [isLoadingPersonas, setIsLoadingPersonas] = useState<boolean>(true);
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
@@ -51,6 +75,19 @@ export function PersonaProvider({ children }: { children: React.ReactNode }) {
   const [lang, setLangState] = useState<LanguageCode>('en');
   const [isCamouflaged, setCamouflaged] = useState<boolean>(false);
   const [activeVaultRecording, setActiveVaultRecording] = useState<boolean>(false);
+
+  const refreshLedgers = useCallback(async () => {
+    try {
+      const [vouches, supports] = await Promise.all([
+        raahiDb.getPeerVouches(),
+        raahiDb.getPostSupports(),
+      ]);
+      setPeerVouches(vouches);
+      setPostSupports(supports);
+    } catch {
+      // Keep existing ledgers on transient failure
+    }
+  }, []);
 
   const refreshPersonas = useCallback(async () => {
     try {
@@ -69,31 +106,35 @@ export function PersonaProvider({ children }: { children: React.ReactNode }) {
     let cancelled = false;
 
     const bootstrap = async () => {
-      if (typeof window !== 'undefined') {
-        try {
-          setIsAuthenticated(
-            window.localStorage.getItem(SESSION_AUTH_STORAGE_KEY) === 'true'
-          );
-        } catch {
-          setIsAuthenticated(false);
-        }
-        setIsAuthReady(true);
-      }
-
       try {
-        const profiles = await raahiDb.getProfiles();
+        const [profiles, vouches, supports] = await Promise.all([
+          raahiDb.getProfiles(),
+          raahiDb.getPeerVouches(),
+          raahiDb.getPostSupports(),
+        ]);
         if (cancelled) return;
         setPersonas(profiles);
+        setPeerVouches(vouches);
+        setPostSupports(supports);
 
         if (typeof window !== 'undefined') {
           try {
             const savedPersona = window.localStorage.getItem(PERSONA_STORAGE_KEY);
-            if (savedPersona && profiles.some((p) => p.id === savedPersona)) {
-              setActivePersonaId(savedPersona);
-            } else if (profiles.length > 0) {
-              setActivePersonaId((prev) =>
-                profiles.some((p) => p.id === prev) ? prev : profiles[0].id
-              );
+            const matched = savedPersona ? profiles.find((p) => p.id === savedPersona) : undefined;
+            if (matched) {
+              setActivePersonaId(matched.id);
+              const sessionFlag = window.localStorage.getItem(SESSION_AUTH_STORAGE_KEY) === 'true';
+              const isApproved =
+                matched.verification_status !== 'pending_moderator' &&
+                matched.verification_status !== 'rejected';
+              setIsAuthenticated(sessionFlag && isApproved);
+            } else {
+              if (profiles.length > 0) {
+                setActivePersonaId((prev) =>
+                  profiles.some((p) => p.id === prev) ? prev : profiles[0].id
+                );
+              }
+              setIsAuthenticated(false);
             }
 
             const savedLang = window.localStorage.getItem(LANG_STORAGE_KEY);
@@ -101,7 +142,7 @@ export function PersonaProvider({ children }: { children: React.ReactNode }) {
               setLangState(savedLang);
             }
           } catch {
-            // Ignore localStorage access errors in restricted contexts
+            setIsAuthenticated(false);
           }
         }
       } catch {
@@ -116,15 +157,17 @@ export function PersonaProvider({ children }: { children: React.ReactNode }) {
 
     void bootstrap();
 
-    const unsubscribe = subscribeTable('profiles', () => {
-      void refreshPersonas();
-    });
+    const offProfiles = subscribeTable('profiles', () => void refreshPersonas());
+    const offVouches = subscribeTable('peer_vouches', () => void refreshLedgers());
+    const offSupports = subscribeTable('post_supports', () => void refreshLedgers());
 
     return () => {
       cancelled = true;
-      unsubscribe();
+      offProfiles();
+      offVouches();
+      offSupports();
     };
-  }, [refreshPersonas]);
+  }, [refreshPersonas, refreshLedgers]);
 
   useEffect(() => {
     if (typeof document !== 'undefined') {
@@ -132,47 +175,60 @@ export function PersonaProvider({ children }: { children: React.ReactNode }) {
     }
   }, [lang]);
 
-  const switchPersona = useCallback((profileId: string) => {
-    setActivePersonaId(profileId);
-    if (typeof window !== 'undefined') {
-      try {
-        window.localStorage.setItem(PERSONA_STORAGE_KEY, profileId);
-      } catch {
-        // Ignore storage write errors
-      }
-    }
-  }, []);
-
   const loginWithPersona = useCallback(
-    (profileId: string) => {
-      switchPersona(profileId);
+    (profileId: string): LoginResult => {
+      const target = personas.find((p) => p.id === profileId);
+      if (!target) {
+        return { ok: false, reason: 'not_found' };
+      }
+      if (target.verification_status === 'pending_moderator') {
+        return { ok: false, reason: 'pending_moderator', profile: target };
+      }
+      if (target.verification_status === 'rejected') {
+        return { ok: false, reason: 'rejected', profile: target };
+      }
+
+      setActivePersonaId(profileId);
       setIsAuthenticated(true);
       if (typeof window !== 'undefined') {
         try {
+          window.localStorage.setItem(PERSONA_STORAGE_KEY, profileId);
           window.localStorage.setItem(SESSION_AUTH_STORAGE_KEY, 'true');
         } catch {
           // Ignore storage write errors
         }
       }
+      return { ok: true, profile: target };
     },
-    [switchPersona]
+    [personas]
   );
 
-  const registerAndLogin = useCallback(
-    async (
-      input: CreateProfileInput
-    ): Promise<{ profile: Profile; memberCode: string }> => {
+  const registerAccount = useCallback(
+    async (input: CreateProfileInput): Promise<RegisterResult> => {
       const created = await raahiDb.createProfile(input);
       setPersonas((prev) =>
         prev.some((p) => p.id === created.id) ? prev : [...prev, created]
       );
-      loginWithPersona(created.id);
+      const entered = created.verification_status === 'approved';
+      if (entered) {
+        setActivePersonaId(created.id);
+        setIsAuthenticated(true);
+        if (typeof window !== 'undefined') {
+          try {
+            window.localStorage.setItem(PERSONA_STORAGE_KEY, created.id);
+            window.localStorage.setItem(SESSION_AUTH_STORAGE_KEY, 'true');
+          } catch {
+            // Ignore storage write errors
+          }
+        }
+      }
       return {
         profile: created,
         memberCode: getMemberCode(created),
+        entered,
       };
     },
-    [loginWithPersona]
+    []
   );
 
   const logout = useCallback(() => {
@@ -197,16 +253,90 @@ export function PersonaProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  const vouchForPeer = useCallback(async (profileId: string): Promise<Profile> => {
-    const updated = await raahiDb.vouchProfile(profileId);
-    setPersonas((prev) => {
-      const exists = prev.some((p) => p.id === updated.id);
-      return exists
-        ? prev.map((p) => (p.id === updated.id ? updated : p))
-        : [...prev, updated];
-    });
-    return updated;
-  }, []);
+  const activePersona = useMemo(() => {
+    return personas.find((p) => p.id === activePersonaId) ?? personas[0] ?? null;
+  }, [personas, activePersonaId]);
+
+  const hasVouchedFor = useCallback(
+    (candidateId: string): boolean => {
+      if (!activePersona) return false;
+      return peerVouches.some(
+        (v) => v.voucher_id === activePersona.id && v.candidate_id === candidateId
+      );
+    },
+    [activePersona, peerVouches]
+  );
+
+  const hasSupportedPost = useCallback(
+    (postId: string): boolean => {
+      if (!activePersona) return false;
+      return postSupports.some(
+        (s) => s.post_id === postId && s.user_id === activePersona.id
+      );
+    },
+    [activePersona, postSupports]
+  );
+
+  const vouchForPeer = useCallback(
+    async (profileId: string): Promise<Profile> => {
+      if (!activePersona) {
+        throw new Error('Sign in required to vouch.');
+      }
+      const updated = await raahiDb.vouchProfile(profileId, activePersona.id);
+      setPersonas((prev) => {
+        const exists = prev.some((p) => p.id === updated.id);
+        return exists
+          ? prev.map((p) => (p.id === updated.id ? updated : p))
+          : [...prev, updated];
+      });
+      await refreshLedgers();
+      return updated;
+    },
+    [activePersona, refreshLedgers]
+  );
+
+  const supportPost = useCallback(
+    async (postId: string): Promise<Post> => {
+      if (!activePersona) {
+        throw new Error('Sign in required to support posts.');
+      }
+      const updated = await raahiDb.upvotePost(postId, activePersona.id);
+      await refreshLedgers();
+      return updated;
+    },
+    [activePersona, refreshLedgers]
+  );
+
+  const reviewPendingMember = useCallback(
+    async (profileId: string, decision: 'approved' | 'rejected'): Promise<Profile> => {
+      if (!activePersona) throw new Error('Sign in required.');
+      const updated = await raahiDb.reviewPendingMember(
+        profileId,
+        activePersona.id,
+        decision
+      );
+      setPersonas((prev) =>
+        prev.map((p) => (p.id === updated.id ? updated : p))
+      );
+      return updated;
+    },
+    [activePersona]
+  );
+
+  const promoteToModerator = useCallback(
+    async (candidateId: string): Promise<Profile> => {
+      if (!activePersona) throw new Error('Sign in required.');
+      const updated = await raahiDb.promoteToModerator(
+        candidateId,
+        activePersona.id
+      );
+      setPersonas((prev) =>
+        prev.map((p) => (p.id === updated.id ? updated : p))
+      );
+      return updated;
+    },
+    [activePersona]
+  );
 
   const toggleCamouflage = useCallback(() => {
     setCamouflaged((prev) => !prev);
@@ -217,23 +347,26 @@ export function PersonaProvider({ children }: { children: React.ReactNode }) {
     [lang]
   );
 
-  const activePersona = useMemo(() => {
-    return personas.find((p) => p.id === activePersonaId) ?? personas[0] ?? null;
-  }, [personas, activePersonaId]);
-
   const value = useMemo<PersonaContextValue>(
     () => ({
       personas,
       activePersona,
+      peerVouches,
+      postSupports,
       isLoadingPersonas,
       isAuthenticated,
       isAuthReady,
-      switchPersona,
       loginWithPersona,
-      registerAndLogin,
+      registerAccount,
       logout,
       refreshPersonas,
+      refreshLedgers,
+      hasVouchedFor,
+      hasSupportedPost,
       vouchForPeer,
+      supportPost,
+      reviewPendingMember,
+      promoteToModerator,
       lang,
       setLang,
       t,
@@ -246,15 +379,22 @@ export function PersonaProvider({ children }: { children: React.ReactNode }) {
     [
       personas,
       activePersona,
+      peerVouches,
+      postSupports,
       isLoadingPersonas,
       isAuthenticated,
       isAuthReady,
-      switchPersona,
       loginWithPersona,
-      registerAndLogin,
+      registerAccount,
       logout,
       refreshPersonas,
+      refreshLedgers,
+      hasVouchedFor,
+      hasSupportedPost,
       vouchForPeer,
+      supportPost,
+      reviewPendingMember,
+      promoteToModerator,
       lang,
       setLang,
       t,

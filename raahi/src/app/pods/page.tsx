@@ -88,7 +88,7 @@ export default function PodsPage() {
             {t('pods.tier2GateHeading')}
           </h2>
           <p className="text-sm text-amber-900">{t('pods.tier2GateExplanation')}</p>
-          <TrustBadge profile={activePersona} showVouchButton />
+          <TrustBadge profile={activePersona} showVouchButton={false} />
           <p className="text-xs font-semibold text-amber-800">{t('pods.tier2GateCta')}</p>
         </section>
       )}

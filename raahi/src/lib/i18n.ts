@@ -22,7 +22,8 @@ const en = {
 
   // Web of Trust
   'trust.tier1Badge': 'Tier 1 • Community',
-  'trust.tier2Badge': 'Tier 2 • Verified',
+  'trust.tier2Badge': 'Tier 2 • Verifier',
+  'trust.tier3Badge': 'Tier 3 • Local Moderator',
   'trust.vouchForPeer': 'Vouch for Peer',
   'trust.vouchesCount': 'Vouches',
   'trust.vouchesNeeded': 'Needs 2 vouches for Tier 2',
@@ -158,7 +159,8 @@ const hi: Record<TranslationKey, string> = {
   'header.camouflageTitle': 'स्टडी नोट्स डिस्गाइज़ खोलें (या दो बार Esc दबाएँ)',
 
   'trust.tier1Badge': 'टियर 1 • समुदाय',
-  'trust.tier2Badge': 'टियर 2 • सत्यापित',
+  'trust.tier2Badge': 'टियर 2 • सत्यापनकर्ता',
+  'trust.tier3Badge': 'टियर 3 • स्थानीय मॉडरेटर',
   'trust.vouchForPeer': 'साथी की पुष्टि करें',
   'trust.vouchesCount': 'पुष्टियाँ',
   'trust.vouchesNeeded': 'टियर 2 के लिए 2 पुष्टियाँ आवश्यक',
@@ -285,7 +287,8 @@ const mr: Record<TranslationKey, string> = {
   'header.camouflageTitle': 'स्टडी नोट्स वेशभूषा सुरू करा (किंवा दोनदा Esc दाबा)',
 
   'trust.tier1Badge': 'टियर 1 • समुदाय',
-  'trust.tier2Badge': 'टियर 2 • सत्यापित',
+  'trust.tier2Badge': 'टियर 2 • पडताळणीकर्ती',
+  'trust.tier3Badge': 'टियर 3 • स्थानिक मॉडरेटर',
   'trust.vouchForPeer': 'मैत्रिणीची खात्री द्या',
   'trust.vouchesCount': 'शिफारसी',
   'trust.vouchesNeeded': 'टियर 2 साठी 2 शिफारसी आवश्यक',

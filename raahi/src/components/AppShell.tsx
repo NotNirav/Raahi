@@ -45,12 +45,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const {
-    personas,
     activePersona,
-    isLoadingPersonas,
     isAuthenticated,
     isAuthReady,
-    switchPersona,
     logout,
     lang,
     setLang,
@@ -62,16 +59,34 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const isLandingRoute = pathname === '/';
   const cloudConnected = isSupabaseConfigured();
   const signingOutRef = useRef(false);
+  const isAccountPendingOrRejected =
+    activePersona?.verification_status === 'pending_moderator' ||
+    activePersona?.verification_status === 'rejected';
 
   useEffect(() => {
     if (isLandingRoute) {
       signingOutRef.current = false;
       return;
     }
-    if (isAuthReady && !isAuthenticated && !signingOutRef.current) {
+    if (
+      isAuthReady &&
+      (!isAuthenticated || isAccountPendingOrRejected) &&
+      !signingOutRef.current
+    ) {
+      if (isAccountPendingOrRejected && isAuthenticated) {
+        logout();
+      }
       router.replace(`/?login=1&next=${encodeURIComponent(pathname || '/hub')}`);
     }
-  }, [isLandingRoute, isAuthReady, isAuthenticated, pathname, router]);
+  }, [
+    isLandingRoute,
+    isAuthReady,
+    isAuthenticated,
+    isAccountPendingOrRejected,
+    logout,
+    pathname,
+    router,
+  ]);
 
   if (isLandingRoute) {
     return (
@@ -88,7 +103,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     );
   }
 
-  if (!isAuthReady || !isAuthenticated) {
+  if (!isAuthReady || !isAuthenticated || isAccountPendingOrRejected) {
     return (
       <>
         <div className="min-h-screen flex items-center justify-center p-6 text-[#1F1B24]">
@@ -150,31 +165,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </div>
               </Link>
 
-              {/* Right Utility Pills */}
+              {/* Right Utility Pills — Strict Single Verified Session (No Switcher Dropdown) */}
               <div className="flex flex-wrap items-center gap-2">
-                <div className="flex items-center gap-1.5 rounded-full border border-white/90 bg-white/75 px-3 py-1 shadow-2xs">
-                  <label htmlFor="raahi-persona-switcher" className="sr-only">
-                    {t('header.personaLabel')}
-                  </label>
-                  <select
-                    id="raahi-persona-switcher"
-                    aria-label={t('header.personaLabel')}
-                    disabled={isLoadingPersonas || personas.length === 0}
-                    value={activePersona?.id ?? ''}
-                    onChange={(e) => switchPersona(e.target.value)}
-                    className="bg-transparent text-xs font-semibold text-[#1F1B24] focus:outline-none cursor-pointer max-w-[145px] sm:max-w-[200px]"
+                {activePersona && (
+                  <div
+                    data-testid="signed-in-identity"
+                    className="flex items-center gap-1.5 rounded-full border border-white/90 bg-white/80 px-3 py-1 shadow-2xs"
                   >
-                    {personas.length === 0 ? (
-                      <option value="">Loading...</option>
-                    ) : (
-                      personas.map((persona) => (
-                        <option key={persona.id} value={persona.id}>
-                          {persona.display_name} (T{persona.trust_tier})
-                        </option>
-                      ))
-                    )}
-                  </select>
-                </div>
+                    <span className="h-2 w-2 rounded-full bg-[#059669] shrink-0" aria-hidden="true" />
+                    <span className="text-xs font-bold text-[#1F1B24] max-w-[145px] sm:max-w-[200px] truncate">
+                      {activePersona.display_name}
+                    </span>
+                    <span className="rounded-full bg-[#9D174D]/10 px-2 py-0.5 font-mono text-[10px] font-bold text-[#9D174D]">
+                      T{activePersona.trust_tier}
+                    </span>
+                  </div>
+                )}
 
                 <div
                   role="group"
@@ -215,12 +221,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <button
                   type="button"
                   onClick={handleSignOut}
-                  title="Sign out to switch Raahi Member ID"
+                  title="Sign out of this account"
                   aria-label="Sign out"
                   className="inline-flex items-center gap-1 rounded-full border border-white/90 bg-white/75 px-3 py-1.5 text-xs font-semibold text-[#5C5563] hover:text-[#1F1B24] hover:bg-white transition-colors cursor-pointer min-h-[34px] shadow-2xs"
                 >
                   <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span className="hidden sm:inline">Switch ID</span>
+                  <span className="hidden sm:inline">Sign out</span>
                 </button>
               </div>
             </div>
@@ -281,7 +287,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     </p>
                   </div>
                 </div>
-                <TrustBadge profile={activePersona} showVouchButton compact />
+                <TrustBadge profile={activePersona} showVouchButton={false} compact />
               </div>
             )}
           </aside>
@@ -289,7 +295,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <main className="min-w-0 flex-1">
             {activePersona && (
               <div data-testid="active-trust-badge" className="mb-4 flex md:hidden flex-wrap items-center justify-between gap-2 sense-glass rounded-2xl px-3.5 py-2.5">
-                <TrustBadge profile={activePersona} showVouchButton compact />
+                <TrustBadge profile={activePersona} showVouchButton={false} compact />
               </div>
             )}
             {children}

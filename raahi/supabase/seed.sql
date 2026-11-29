@@ -1,13 +1,14 @@
--- Fixed deterministic UUIDs for 1-Click Demo Persona Switcher & Community Members
-INSERT INTO profiles (id, display_name, role, trust_tier, institution_name, vouch_count, home_corridor, trusted_contact_phone) VALUES
-  ('11111111-1111-1111-1111-111111111111', 'Ananya Deshmukh', 'commuter', 2, 'COEP Technological University', 4, 'Shivajinagar / COEP', '+91-9822011111'),
-  ('22222222-2222-2222-2222-222222222222', 'Meera Kulkarni', 'commuter', 2, 'FC Road Hostel Collective', 5, 'FC Road / Deccan', '+91-9822022222'),
-  ('33333333-3333-3333-3333-333333333333', 'Riya Patil', 'commuter', 1, NULL, 1, 'Kothrud', '+91-9822033333'),
-  ('44444444-4444-4444-4444-444444444444', 'Pune Campus & Civic Admin', 'admin', 2, 'PMC & University Safety Cell', 10, 'All Pune Corridors', '+91-2025501000'),
-  ('55555555-5555-5555-5555-555555555555', 'Kavya Joshi', 'commuter', 2, 'Symbiosis Viman Nagar', 6, 'Viman Nagar', '+91-9822044444'),
-  ('66666666-6666-6666-6666-666666666666', 'Sneha Gokhale', 'commuter', 2, 'Hinjewadi Women in Tech Guild', 7, 'Hinjewadi IT Park', '+91-9822055555'),
-  ('77777777-7777-7777-7777-777777777777', 'Tanvi Shinde', 'commuter', 1, NULL, 0, 'FC Road / Deccan', '+91-9822066666'),
-  ('88888888-8888-8888-8888-888888888888', 'Dr. Aarti Bhosale', 'commuter', 2, 'MIT-WPU Kothrud Safety Circle', 8, 'Kothrud', '+91-9822077777')
+-- Fixed deterministic UUIDs for Demo Login Accounts (Tier 3 Local Moderators, Tier 2 Aadhaar Verifiers, Tier 1 Community, & 1 Pending Applicant)
+INSERT INTO profiles (id, display_name, role, trust_tier, verification_method, verification_status, aadhaar_verified, aadhaar_last4, institution_name, moderator_note, vouch_count, home_corridor, trusted_contact_phone) VALUES
+  ('11111111-1111-1111-1111-111111111111', 'Ananya Deshmukh', 'commuter', 3, 'aadhaar', 'approved', true, '4812', 'COEP Technological University', NULL, 6, 'Shivajinagar / COEP', '+91-9822011111'),
+  ('22222222-2222-2222-2222-222222222222', 'Meera Kulkarni', 'commuter', 2, 'aadhaar', 'approved', true, '3921', 'FC Road Hostel Collective', NULL, 5, 'FC Road / Deccan', '+91-9822022222'),
+  ('33333333-3333-3333-3333-333333333333', 'Riya Patil', 'commuter', 1, 'moderator', 'approved', false, NULL, NULL, 'Verified by Kothrud hostel warden circle', 1, 'Kothrud', '+91-9822033333'),
+  ('44444444-4444-4444-4444-444444444444', 'Pune Campus & Civic Admin', 'admin', 3, 'aadhaar', 'approved', true, '1000', 'PMC & University Safety Cell', NULL, 10, 'All Pune Corridors', '+91-2025501000'),
+  ('55555555-5555-5555-5555-555555555555', 'Kavya Joshi', 'commuter', 2, 'aadhaar', 'approved', true, '7410', 'Symbiosis Viman Nagar', NULL, 6, 'Viman Nagar', '+91-9822044444'),
+  ('66666666-6666-6666-6666-666666666666', 'Sneha Gokhale', 'commuter', 2, 'aadhaar', 'approved', true, '5502', 'Hinjewadi Women in Tech Guild', NULL, 7, 'Hinjewadi IT Park', '+91-9822055555'),
+  ('77777777-7777-7777-7777-777777777777', 'Tanvi Shinde', 'commuter', 1, 'moderator', 'approved', false, NULL, NULL, 'FC Road PG student member', 0, 'FC Road / Deccan', '+91-9822066666'),
+  ('88888888-8888-8888-8888-888888888888', 'Dr. Aarti Bhosale', 'commuter', 3, 'aadhaar', 'approved', true, '6631', 'MIT-WPU Kothrud Safety Circle', NULL, 8, 'Kothrud', '+91-9822077777'),
+  ('99999999-9999-9999-9999-999999999999', 'Neha Kulkarni', 'commuter', 1, 'moderator', 'pending_moderator', false, NULL, 'Symbiosis Viman Nagar PG Circle', 'New PG resident near Viman Nagar Gate 2 — requesting local moderator verification.', 0, 'Viman Nagar', '+91-9822088888')
 ON CONFLICT (id) DO NOTHING;
 
 -- 12 Verified 24/7 Safe Havens across all 5 Pune corridors

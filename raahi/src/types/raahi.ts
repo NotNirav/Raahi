@@ -28,17 +28,37 @@ export function getCorridorCoords(corridor: string): { lat: number; lng: number 
 }
 
 export type UserRole = 'commuter' | 'admin';
-export type TrustTier = 1 | 2;
+export type TrustTier = 1 | 2 | 3;
+export type VerificationMethod = 'aadhaar' | 'moderator';
+export type VerificationStatus = 'approved' | 'pending_moderator' | 'rejected';
 
 export interface Profile {
   id: string;
   display_name: string;
   role: UserRole;
   trust_tier: TrustTier;
+  verification_method?: VerificationMethod;
+  verification_status?: VerificationStatus;
+  aadhaar_verified?: boolean;
+  aadhaar_last4?: string | null;
+  moderator_note?: string | null;
+  promoted_by?: string | null;
   institution_name: string | null;
   vouch_count: number;
   home_corridor: string;
   trusted_contact_phone: string;
+  created_at: string;
+}
+
+export interface PeerVouch {
+  voucher_id: string;
+  candidate_id: string;
+  created_at: string;
+}
+
+export interface PostSupport {
+  post_id: string;
+  user_id: string;
   created_at: string;
 }
 
@@ -238,7 +258,9 @@ export interface SosDispatchResponse {
 
 export type RaahiTableName =
   | 'profiles'
+  | 'peer_vouches'
   | 'posts'
+  | 'post_supports'
   | 'hazard_reports'
   | 'safe_havens'
   | 'commute_pods'

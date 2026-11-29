@@ -1,11 +1,22 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ArrowBigUp, ArrowUpRight, EyeOff, ShieldAlert } from 'lucide-react';
+import {
+  ArrowBigUp,
+  ArrowUpRight,
+  Award,
+  Check,
+  EyeOff,
+  Fingerprint,
+  ShieldAlert,
+  UserCheck,
+  X,
+} from 'lucide-react';
 import TrustBadge from '@/components/TrustBadge';
 import VoiceInputButton from '@/components/VoiceInputButton';
 import { usePersona } from '@/context/PersonaContext';
+import { getMemberCode } from '@/lib/memberId';
 import { raahiDb, subscribeTable } from '@/lib/supabase';
 import type { TranslationKey } from '@/lib/i18n';
 import {
@@ -41,7 +52,15 @@ function timeAgo(iso: string): string {
 }
 
 export default function SocialHubView() {
-  const { activePersona, personas, t } = usePersona();
+  const {
+    activePersona,
+    personas,
+    hasSupportedPost,
+    supportPost,
+    reviewPendingMember,
+    promoteToModerator,
+    t,
+  } = usePersona();
   const [posts, setPosts] = useState<Post[]>([]);
   const [tab, setTab] = useState<CategoryTab>('all');
   const [corridorFilter, setCorridorFilter] = useState<string>('all');
@@ -51,6 +70,8 @@ export default function SocialHubView() {
   const [corridorOverride, setCorridorOverride] = useState<string | null>(null);
   const [anonymous, setAnonymous] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [supportingPostId, setSupportingPostId] = useState<string | null>(null);
+  const [modActionId, setModActionId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const loadPosts = useCallback(async () => {
@@ -78,6 +99,28 @@ export default function SocialHubView() {
 
   const homeCorridor = PUNE_CORRIDORS.find((c) => c.name === activePersona?.home_corridor)?.name;
   const composeCorridor = corridorOverride ?? homeCorridor ?? PUNE_CORRIDORS[0].name;
+
+  const isTier3Moderator = Boolean(
+    activePersona && (activePersona.trust_tier >= 3 || activePersona.role === 'admin')
+  );
+
+  const pendingApplicants = useMemo(
+    () => personas.filter((p) => p.verification_status === 'pending_moderator'),
+    [personas]
+  );
+
+  const tier3Candidates = useMemo(
+    () =>
+      personas
+        .filter(
+          (p) =>
+            p.trust_tier === 2 &&
+            p.aadhaar_verified === true &&
+            p.verification_status === 'approved'
+        )
+        .sort((a, b) => b.vouch_count - a.vouch_count),
+    [personas]
+  );
 
   const authorOf = (post: Post): Profile | undefined =>
     personas.find((p) => p.id === post.author_id);
@@ -115,12 +158,41 @@ export default function SocialHubView() {
     }
   };
 
-  const upvote = async (postId: string) => {
+  const handleSupport = async (postId: string) => {
+    if (hasSupportedPost(postId) || supportingPostId === postId) return;
+    setSupportingPostId(postId);
+    setError(null);
     try {
-      await raahiDb.upvotePost(postId);
+      await supportPost(postId);
       await loadPosts();
-    } catch {
-      // ignore
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Already supported.');
+    } finally {
+      setSupportingPostId(null);
+    }
+  };
+
+  const handleReviewPending = async (profileId: string, decision: 'approved' | 'rejected') => {
+    setModActionId(profileId);
+    setError(null);
+    try {
+      await reviewPendingMember(profileId, decision);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not update applicant.');
+    } finally {
+      setModActionId(null);
+    }
+  };
+
+  const handlePromote = async (candidateId: string) => {
+    setModActionId(candidateId);
+    setError(null);
+    try {
+      await promoteToModerator(candidateId);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not promote member.');
+    } finally {
+      setModActionId(null);
     }
   };
 
@@ -135,7 +207,9 @@ export default function SocialHubView() {
                 <span className="sense-orb h-11 w-11 rounded-full shrink-0" aria-hidden="true" />
                 <div>
                   <p className="text-xs font-semibold text-[#6C6474]">
-                    {activePersona ? `${activePersona.display_name} • ${activePersona.home_corridor}` : 'Pune Solidarity Network'}
+                    {activePersona
+                      ? `${activePersona.display_name} (${getMemberCode(activePersona)}) • ${activePersona.home_corridor}`
+                      : 'Pune Solidarity Network'}
                   </p>
                   <h1 className="text-xl font-extrabold tracking-tight text-[#1F1B24] sm:text-2xl">
                     {t('hub.title')}
@@ -149,7 +223,7 @@ export default function SocialHubView() {
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-            {activePersona && <TrustBadge profile={activePersona} showVouchButton />}
+            {activePersona && <TrustBadge profile={activePersona} showVouchButton={false} />}
             <div className="flex items-center gap-2">
               <Link
                 href="/pods"
@@ -240,6 +314,129 @@ export default function SocialHubView() {
         </form>
       </div>
 
+      {/* Tier-3 Local Moderator Governance Panel */}
+      {isTier3Moderator && (
+        <section
+          data-testid="tier3-moderator-panel"
+          className="sense-glass-strong rounded-[28px] p-5 border border-[#9D174D]/20 space-y-4"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-rose-50 text-[#9D174D]">
+                <Award className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <div>
+                <h2 className="text-sm font-extrabold text-[#1F1B24]">
+                  Tier-3 Local Moderator Console
+                </h2>
+                <p className="text-[11px] text-[#6C6474]">
+                  Approve Moderator-path signups &amp; promote top Aadhaar-verified Tier-2 women to Tier 3.
+                </p>
+              </div>
+            </div>
+            <span className="rounded-full bg-amber-50 border border-amber-200 px-3 py-1 text-[11px] font-bold text-[#D97706]">
+              {pendingApplicants.length} pending verification
+            </span>
+          </div>
+
+          <div className="grid gap-4 lg:grid-cols-2">
+            {/* Pending Verification Queue */}
+            <div className="rounded-2xl bg-white/70 border border-white p-4 space-y-2.5">
+              <p className="text-xs font-bold text-[#1F1B24] flex items-center gap-1.5">
+                <UserCheck className="h-3.5 w-3.5 text-[#9D174D]" aria-hidden="true" />
+                Pending Moderator Approvals
+              </p>
+              {pendingApplicants.length === 0 ? (
+                <p className="text-xs text-[#6C6474]">
+                  No pending requests right now.
+                </p>
+              ) : (
+                <ul className="space-y-2">
+                  {pendingApplicants.map((applicant) => (
+                    <li
+                      key={applicant.id}
+                      data-testid="pending-applicant-row"
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white p-3 border border-[#1F1B24]/5"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs font-bold text-[#1F1B24] truncate">
+                          {applicant.display_name} ({getMemberCode(applicant)})
+                        </p>
+                        <p className="text-[11px] text-[#6C6474] truncate">
+                          {applicant.home_corridor}
+                          {applicant.moderator_note ? ` · ${applicant.moderator_note}` : ''}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          disabled={modActionId === applicant.id}
+                          onClick={() => void handleReviewPending(applicant.id, 'approved')}
+                          className="inline-flex items-center gap-1 rounded-full bg-[#059669] px-3 py-1 text-[11px] font-bold text-white hover:bg-emerald-700 cursor-pointer disabled:opacity-50"
+                        >
+                          <Check className="h-3 w-3" aria-hidden="true" />
+                          Approve Tier 1
+                        </button>
+                        <button
+                          type="button"
+                          disabled={modActionId === applicant.id}
+                          onClick={() => void handleReviewPending(applicant.id, 'rejected')}
+                          className="inline-flex items-center gap-1 rounded-full border border-red-200 bg-red-50 px-2.5 py-1 text-[11px] font-bold text-[#DC2626] hover:bg-red-100 cursor-pointer disabled:opacity-50"
+                        >
+                          <X className="h-3 w-3" aria-hidden="true" />
+                          Decline
+                        </button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+
+            {/* Promote Top Tier-2 Aadhaar-Verified Women -> Tier 3 */}
+            <div className="rounded-2xl bg-white/70 border border-white p-4 space-y-2.5">
+              <p className="text-xs font-bold text-[#1F1B24] flex items-center gap-1.5">
+                <Fingerprint className="h-3.5 w-3.5 text-[#059669]" aria-hidden="true" />
+                Eligible for Tier-3 Local Moderator Promotion
+              </p>
+              {tier3Candidates.length === 0 ? (
+                <p className="text-xs text-[#6C6474]">
+                  No Aadhaar-verified Tier-2 candidates waiting for promotion.
+                </p>
+              ) : (
+                <ul className="space-y-2">
+                  {tier3Candidates.map((candidate) => (
+                    <li
+                      key={candidate.id}
+                      data-testid="promote-candidate-row"
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white p-3 border border-[#1F1B24]/5"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs font-bold text-[#1F1B24] truncate">
+                          {candidate.display_name} ({getMemberCode(candidate)})
+                        </p>
+                        <p className="text-[11px] text-[#6C6474] truncate">
+                          {candidate.home_corridor} · {candidate.vouch_count} vouches · Aadhaar ✓
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={modActionId === candidate.id}
+                        onClick={() => void handlePromote(candidate.id)}
+                        className="inline-flex items-center gap-1 rounded-full bg-[#9D174D] px-3 py-1 text-[11px] font-bold text-white hover:bg-[#831843] cursor-pointer disabled:opacity-50"
+                      >
+                        <Award className="h-3 w-3" aria-hidden="true" />
+                        Promote to Tier 3
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </div>
+        </section>
+      )}
+
       {/* Floating Pill Tabs + Corridor Filter */}
       <div className="flex flex-wrap items-center gap-2">
         {TABS.map((item) => (
@@ -282,6 +479,7 @@ export default function SocialHubView() {
         <ul className="grid gap-3.5 sm:grid-cols-2">
           {posts.map((post) => {
             const author = authorOf(post);
+            const supported = hasSupportedPost(post.id);
             return (
               <li
                 key={post.id}
@@ -308,11 +506,17 @@ export default function SocialHubView() {
                 <div className="pt-1">
                   <button
                     type="button"
-                    onClick={() => void upvote(post.id)}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-white/90 bg-white/75 px-3.5 py-1.5 text-xs font-bold text-[#9D174D] hover:bg-white transition-colors cursor-pointer"
+                    disabled={supported || supportingPostId === post.id}
+                    onClick={() => void handleSupport(post.id)}
+                    aria-pressed={supported}
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-bold transition-colors ${
+                      supported
+                        ? 'border-rose-200 bg-[#9D174D] text-white cursor-default'
+                        : 'border-white/90 bg-white/75 text-[#9D174D] hover:bg-white cursor-pointer'
+                    }`}
                   >
                     <ArrowBigUp className="h-4 w-4" aria-hidden="true" />
-                    {t('hub.upvote')} · {post.upvotes}
+                    {supported ? `Supported ✓ · ${post.upvotes}` : `${t('hub.upvote')} · ${post.upvotes}`}
                   </button>
                 </div>
               </li>
