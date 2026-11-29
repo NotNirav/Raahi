@@ -59,11 +59,11 @@ export function TrustBadge({
     >
       <span
         className={`inline-flex items-center gap-1 rounded-full font-semibold border ${
-          compact ? 'px-2 py-0.5 text-[11px]' : 'px-2.5 py-1 text-xs'
+          compact ? 'px-2.5 py-0.5 text-[11px]' : 'px-3 py-1 text-xs'
         } ${
           isTier2
-            ? 'bg-emerald-50 text-[#059669] border-emerald-200'
-            : 'bg-amber-50 text-[#D97706] border-amber-200'
+            ? 'bg-emerald-50/90 text-[#059669] border-emerald-200/80'
+            : 'bg-amber-50/90 text-[#D97706] border-amber-200/80'
         }`}
       >
         {isTier2 ? (
@@ -75,8 +75,8 @@ export function TrustBadge({
       </span>
 
       <span
-        className={`inline-flex items-center rounded-full bg-[#FFF5EF] border border-[#F3E4DC] text-[#6B5B65] font-medium ${
-          compact ? 'px-2 py-0.5 text-[11px]' : 'px-2.5 py-1 text-xs'
+        className={`inline-flex items-center rounded-full bg-white/80 border border-white text-[#6C6474] font-medium ${
+          compact ? 'px-2.5 py-0.5 text-[11px]' : 'px-3 py-1 text-xs'
         }`}
       >
         {resolved.vouch_count} {t('trust.vouchesCount')}
@@ -93,10 +93,10 @@ export function TrustBadge({
           type="button"
           onClick={() => void handleVouch()}
           disabled={isVouching}
-          className={`inline-flex items-center gap-1 rounded-full font-semibold transition-colors cursor-pointer disabled:opacity-60 ${
+          className={`inline-flex items-center gap-1 rounded-full font-semibold transition-all cursor-pointer disabled:opacity-60 ${
             compact
-              ? 'px-2 py-0.5 text-[11px] bg-[#9D174D]/10 text-[#9D174D] hover:bg-[#9D174D]/20'
-              : 'px-2.5 py-1 text-xs bg-[#9D174D] text-white hover:bg-[#831843] shadow-xs'
+              ? 'px-2.5 py-0.5 text-[11px] bg-white text-[#9D174D] border border-[#9D174D]/20 hover:bg-rose-50'
+              : 'px-3 py-1 text-xs bg-[#9D174D] text-white hover:bg-[#831843] shadow-xs'
           }`}
         >
           <UserPlus className={compact ? 'h-3 w-3' : 'h-3.5 w-3.5'} aria-hidden="true" />

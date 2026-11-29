@@ -1,11 +1,12 @@
 @import "tailwindcss";
 
 :root {
-  --background: #FFFBF7;
-  --foreground: #1F1720;
-  --surface: #FFF5EF;
-  --border: #F3E4DC;
+  --background: #EBE9EE;
+  --foreground: #1F1B24;
+  --surface: rgba(255, 255, 255, 0.62);
+  --border: rgba(255, 255, 255, 0.82);
   --plum: #9D174D;
+  --coral: #E06A5A;
   --amber: #D97706;
   --emerald: #059669;
   --crimson: #DC2626;
@@ -14,25 +15,83 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --color-ivory: #FFFBF7;
-  --color-surface: #FFF5EF;
-  --color-border: #F3E4DC;
-  --color-ink: #1F1720;
-  --color-muted: #6B5B65;
+  --color-ivory: #F8F6FA;
+  --color-surface: rgba(255, 255, 255, 0.65);
+  --color-border: rgba(255, 255, 255, 0.85);
+  --color-ink: #1F1B24;
+  --color-muted: #6C6474;
   --color-plum: #9D174D;
   --color-amber: #D97706;
   --color-emerald: #059669;
   --color-crimson: #DC2626;
-  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-sans: var(--font-plus-jakarta), var(--font-geist-sans), ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
 }
 
 html,
 body {
-  background-color: var(--background);
+  min-height: 100%;
+  background-color: #E7E6EB;
+  background-image:
+    radial-gradient(at 12% 10%, rgba(238, 237, 241, 0.95) 0px, transparent 55%),
+    radial-gradient(at 88% 12%, rgba(226, 226, 234, 0.9) 0px, transparent 50%),
+    radial-gradient(at 15% 88%, rgba(244, 198, 184, 0.72) 0px, transparent 52%),
+    radial-gradient(at 52% 92%, rgba(235, 206, 224, 0.72) 0px, transparent 55%),
+    radial-gradient(at 90% 84%, rgba(200, 194, 238, 0.75) 0px, transparent 55%);
+  background-attachment: fixed;
   color: var(--foreground);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
+}
+
+/* Sense-inspired frosted glassmorphic panel */
+.sense-glass {
+  background: rgba(255, 255, 255, 0.58);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  border: 1px solid rgba(255, 255, 255, 0.82);
+  box-shadow: 0 12px 36px -14px rgba(31, 27, 36, 0.08);
+}
+
+.sense-glass-strong {
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  box-shadow: 0 14px 40px -12px rgba(31, 27, 36, 0.1);
+}
+
+/* Subtle halftone dot pattern inside hero & AI companion cards */
+.sense-dots {
+  background-image: radial-gradient(rgba(157, 23, 77, 0.09) 1.2px, transparent 1.2px);
+  background-size: 12px 12px;
+}
+
+/* Signature 3D coral-rose-pearl orb */
+.sense-orb {
+  background:
+    radial-gradient(circle at 30% 26%, rgba(255, 255, 255, 0.92) 0%, rgba(255, 255, 255, 0) 36%),
+    radial-gradient(circle at 72% 78%, rgba(157, 23, 77, 0.75) 0%, rgba(157, 23, 77, 0) 58%),
+    linear-gradient(135deg, #FFD3B6 0%, #F58F7C 46%, #D65D89 100%);
+  box-shadow:
+    0 10px 24px -6px rgba(214, 93, 137, 0.42),
+    inset 0 -4px 10px rgba(157, 23, 77, 0.25);
+}
+
+/* Painterly organic gradient banners */
+.sense-art-rose {
+  background:
+    radial-gradient(circle at 20% 30%, rgba(255, 210, 185, 0.9) 0%, transparent 55%),
+    radial-gradient(circle at 80% 25%, rgba(210, 195, 245, 0.85) 0%, transparent 55%),
+    radial-gradient(circle at 50% 85%, rgba(244, 154, 168, 0.85) 0%, transparent 60%),
+    linear-gradient(125deg, #F6E6EB 0%, #EFE5F5 100%);
+}
+
+.sense-art-sage {
+  background:
+    radial-gradient(circle at 22% 35%, rgba(190, 235, 212, 0.9) 0%, transparent 55%),
+    radial-gradient(circle at 78% 25%, rgba(253, 224, 196, 0.85) 0%, transparent 55%),
+    linear-gradient(135deg, #E8F5EE 0%, #FBF0EA 100%);
 }
 
 /* Trap Leaflet internal z-indexes (200-1000) inside map container so AppShell/FloatingSOS/CamouflageOverlay stay above */
@@ -48,5 +107,5 @@ body {
 }
 
 .leaflet-popup-content-wrapper {
-  border-radius: 0.75rem;
+  border-radius: 1rem;
 }

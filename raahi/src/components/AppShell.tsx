@@ -58,55 +58,46 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <>
       <div
-        className="min-h-screen flex flex-col bg-[#FFFBF7] text-[#1F1720]"
+        className="min-h-screen flex flex-col text-[#1F1B24]"
         aria-hidden={isCamouflaged}
         inert={isCamouflaged}
       >
-        <header className="sticky top-0 z-30 border-b border-[#F3E4DC] bg-[#FFFBF7]/95 backdrop-blur-sm">
-          <div className="mx-auto max-w-6xl px-3 py-2.5 sm:px-6">
-            <div className="flex flex-wrap items-center justify-between gap-2.5">
-              <div className="flex items-center gap-2.5">
-                <Link
-                  href="/"
-                  className="flex items-center gap-2 rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-[#9D174D]"
-                >
-                  <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#9D174D] text-base font-extrabold text-white shadow-xs">
-                    R
+        {/* Top Utility Header */}
+        <header className="sticky top-0 z-30 px-3 pt-3 sm:px-6">
+          <div className="mx-auto max-w-7xl sense-glass rounded-full px-4 py-2 sm:px-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              {/* Mobile Brand + Desktop Tagline */}
+              <Link
+                href="/"
+                className="flex items-center gap-2.5 rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[#9D174D]"
+              >
+                <span className="sense-orb h-8 w-8 rounded-full shrink-0" aria-hidden="true" />
+                <div className="flex items-center gap-2">
+                  <span className="text-base font-extrabold tracking-tight text-[#1F1B24]">
+                    {t('app.name')}
                   </span>
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-base font-extrabold tracking-tight text-[#9D174D]">
-                        {t('app.name')}
-                      </span>
-                      <span
-                        className={`hidden sm:inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold border ${
-                          cloudConnected
-                            ? 'bg-emerald-50 text-[#059669] border-emerald-200'
-                            : 'bg-[#FFF5EF] text-[#6B5B65] border-[#F3E4DC]'
-                        }`}
-                      >
-                        <span
-                          className={`h-1.5 w-1.5 rounded-full ${
-                            cloudConnected ? 'bg-[#059669]' : 'bg-[#D97706]'
-                          }`}
-                          aria-hidden="true"
-                        />
-                        {cloudConnected ? t('app.demoModeCloud') : t('app.demoModeLocal')}
-                      </span>
-                    </div>
-                    <p className="hidden sm:block text-[11px] text-[#6B5B65]">
-                      {t('app.tagline')}
-                    </p>
-                  </div>
-                </Link>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="flex items-center gap-1.5 rounded-xl border border-[#F3E4DC] bg-[#FFF5EF] px-2 py-1">
-                  <label
-                    htmlFor="raahi-persona-switcher"
-                    className="sr-only"
+                  <span
+                    className={`hidden sm:inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-semibold border ${
+                      cloudConnected
+                        ? 'bg-emerald-50/80 text-[#059669] border-emerald-200/80'
+                        : 'bg-white/70 text-[#6C6474] border-white'
+                    }`}
                   >
+                    <span
+                      className={`h-1.5 w-1.5 rounded-full ${
+                        cloudConnected ? 'bg-[#059669]' : 'bg-[#D97706]'
+                      }`}
+                      aria-hidden="true"
+                    />
+                    {cloudConnected ? t('app.demoModeCloud') : t('app.demoModeLocal')}
+                  </span>
+                </div>
+              </Link>
+
+              {/* Right Utility Pills */}
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="flex items-center gap-1.5 rounded-full border border-white/90 bg-white/75 px-3 py-1 shadow-2xs">
+                  <label htmlFor="raahi-persona-switcher" className="sr-only">
                     {t('header.personaLabel')}
                   </label>
                   <select
@@ -115,7 +106,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     disabled={isLoadingPersonas || personas.length === 0}
                     value={activePersona?.id ?? ''}
                     onChange={(e) => switchPersona(e.target.value)}
-                    className="bg-transparent text-xs font-semibold text-[#1F1720] focus:outline-none cursor-pointer max-w-[160px] sm:max-w-[200px]"
+                    className="bg-transparent text-xs font-semibold text-[#1F1B24] focus:outline-none cursor-pointer max-w-[145px] sm:max-w-[200px]"
                   >
                     {personas.length === 0 ? (
                       <option value="">Loading...</option>
@@ -132,7 +123,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <div
                   role="group"
                   aria-label={t('header.languageLabel')}
-                  className="inline-flex items-center rounded-xl border border-[#F3E4DC] bg-[#FFF5EF] p-0.5"
+                  className="inline-flex items-center rounded-full border border-white/90 bg-white/60 p-0.5"
                 >
                   {LANG_OPTIONS.map((opt) => {
                     const active = lang === opt.code;
@@ -142,10 +133,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         type="button"
                         onClick={() => setLang(opt.code)}
                         aria-pressed={active}
-                        className={`rounded-lg px-2 py-1 text-xs font-bold transition-colors cursor-pointer ${
+                        className={`rounded-full px-2.5 py-1 text-xs font-bold transition-all cursor-pointer ${
                           active
-                            ? 'bg-[#9D174D] text-white shadow-xs'
-                            : 'text-[#6B5B65] hover:text-[#1F1720]'
+                            ? 'bg-white text-[#1F1B24] shadow-xs'
+                            : 'text-[#6C6474] hover:text-[#1F1B24]'
                         }`}
                       >
                         {opt.label}
@@ -159,29 +150,30 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   onClick={toggleCamouflage}
                   title={t('header.camouflageTitle')}
                   aria-label={t('header.camouflageButton')}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#F3E4DC] bg-[#FFF5EF] px-2.5 py-1.5 text-xs font-semibold text-[#1F1720] hover:bg-rose-50 transition-colors cursor-pointer min-h-[34px]"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-white/90 bg-white/75 px-3 py-1.5 text-xs font-semibold text-[#1F1B24] hover:bg-white transition-colors cursor-pointer min-h-[34px] shadow-2xs"
                 >
                   <EyeOff className="h-3.5 w-3.5 text-[#9D174D]" aria-hidden="true" />
                   <span className="hidden lg:inline">{t('header.camouflageButton')}</span>
                 </button>
               </div>
             </div>
+          </div>
+        </header>
 
-            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-[#F3E4DC]/80 pt-2">
-              <div className="flex flex-wrap items-center gap-2">
-                {activePersona && (
-                  <TrustBadge
-                    profile={activePersona}
-                    showVouchButton
-                    compact
-                  />
-                )}
+        {/* Main Workspace: Floating Glass Sidebar (Desktop) + Content */}
+        <div className="mx-auto flex w-full max-w-7xl flex-1 gap-5 px-3 py-5 sm:px-6 pb-28 md:pb-12">
+          <aside className="hidden md:flex w-64 shrink-0 flex-col gap-4 self-start sticky top-20">
+            <div className="sense-glass rounded-[28px] p-4 space-y-4">
+              <div className="px-2 pt-1">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-[#6C6474]">
+                  {t('app.name')} • Pune
+                </p>
+                <p className="mt-0.5 text-xs text-[#6C6474] leading-snug">
+                  {t('app.tagline')}
+                </p>
               </div>
 
-              <nav
-                aria-label="Primary navigation"
-                className="hidden md:flex items-center gap-1"
-              >
+              <nav aria-label="Primary navigation" className="flex flex-col gap-1.5">
                 {NAV_ITEMS.map((item) => {
                   const Icon = item.icon;
                   const isActive =
@@ -192,29 +184,55 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     <Link
                       key={item.href}
                       href={item.href}
-                      className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors ${
+                      className={`flex items-center gap-3 rounded-full px-4 py-2.5 text-sm font-semibold transition-all ${
                         isActive
-                          ? 'bg-[#9D174D] text-white shadow-xs'
-                          : 'text-[#6B5B65] hover:bg-[#FFF5EF] hover:text-[#1F1720]'
+                          ? 'bg-white text-[#1F1B24] shadow-sm'
+                          : 'text-[#5C5563] hover:bg-white/50 hover:text-[#1F1B24]'
                       }`}
                     >
-                      <Icon className="h-3.5 w-3.5" aria-hidden={true} />
+                      <Icon
+                        className={`h-4 w-4 ${isActive ? 'text-[#E06A5A]' : 'text-[#6C6474]'}`}
+                        aria-hidden={true}
+                      />
                       <span>{t(item.labelKey)}</span>
                     </Link>
                   );
                 })}
               </nav>
             </div>
-          </div>
-        </header>
 
-        <main className="flex-1 mx-auto w-full max-w-6xl px-3 py-5 sm:px-6 pb-28 md:pb-12">
-          {children}
-        </main>
+            {activePersona && (
+              <div className="sense-glass rounded-[28px] p-4 space-y-2.5">
+                <div className="flex items-center gap-2.5">
+                  <span className="sense-orb h-8 w-8 rounded-full shrink-0" aria-hidden="true" />
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-bold text-[#1F1B24]">
+                      {activePersona.display_name}
+                    </p>
+                    <p className="truncate text-[11px] text-[#6C6474]">
+                      {activePersona.home_corridor}
+                    </p>
+                  </div>
+                </div>
+                <TrustBadge profile={activePersona} showVouchButton compact />
+              </div>
+            )}
+          </aside>
 
+          <main className="min-w-0 flex-1">
+            {activePersona && (
+              <div className="mb-4 flex md:hidden flex-wrap items-center justify-between gap-2 sense-glass rounded-2xl px-3.5 py-2.5">
+                <TrustBadge profile={activePersona} showVouchButton compact />
+              </div>
+            )}
+            {children}
+          </main>
+        </div>
+
+        {/* Mobile Bottom Glass Nav */}
         <nav
           aria-label="Mobile navigation"
-          className="md:hidden fixed bottom-0 inset-x-0 z-30 border-t border-[#F3E4DC] bg-[#FFFBF7]/95 backdrop-blur-sm"
+          className="md:hidden fixed bottom-0 inset-x-0 z-30 border-t border-white/80 bg-white/80 backdrop-blur-xl"
         >
           <div className="grid grid-cols-5">
             {NAV_ITEMS.map((item) => {
@@ -229,8 +247,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   href={item.href}
                   className={`flex min-h-[56px] flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-[11px] font-semibold transition-colors ${
                     isActive
-                      ? 'text-[#9D174D] bg-rose-50/60'
-                      : 'text-[#6B5B65] hover:text-[#1F1720]'
+                      ? 'text-[#9D174D] bg-white/70'
+                      : 'text-[#6C6474] hover:text-[#1F1B24]'
                   }`}
                 >
                   <Icon className="h-4 w-4" aria-hidden={true} />

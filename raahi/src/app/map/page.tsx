@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
-import { LocateFixed, ShieldCheck, Sparkles } from 'lucide-react';
+import { LocateFixed, MapPin, ShieldCheck, Sparkles } from 'lucide-react';
 import VoiceInputButton from '@/components/VoiceInputButton';
 import { usePersona } from '@/context/PersonaContext';
 import { raahiDb, subscribeTable } from '@/lib/supabase';
@@ -19,7 +19,7 @@ import {
 
 const SafetyMap = dynamic(() => import('@/components/SafetyMapClient'), {
   ssr: false,
-  loading: () => <div className="h-[65vh] animate-pulse rounded-2xl bg-rose-50" />,
+  loading: () => <div className="h-[65vh] animate-pulse rounded-[28px] bg-white/50" />,
 });
 
 const CATEGORIES: HazardCategory[] = ['lighting', 'harassment', 'footpath', 'transit', 'crowd'];
@@ -35,7 +35,6 @@ export default function MapPage() {
 
   const [brief, setBrief] = useState<CorridorBriefResponse | null>(null);
   const [briefLoading, setBriefLoading] = useState(false);
-  const [briefError, setBriefError] = useState<string | null>(null);
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [picked, setPicked] = useState<{ lat: number; lng: number } | null>(null);
@@ -43,29 +42,15 @@ export default function MapPage() {
   const [severity, setSeverity] = useState(3);
   const [expiry, setExpiry] = useState<(typeof EXPIRIES)[number]>(24);
   const [description, setDescription] = useState('');
-  const [submitting, setSubmitting] = useState(false);
   const [reportError, setReportError] = useState<string | null>(null);
 
-  const mountedRef = useRef(true);
-  const loadSeqRef = useRef(0);
-  const briefRequestIdRef = useRef(0);
-
-  useEffect(() => {
-    mountedRef.current = true;
-    return () => {
-      mountedRef.current = false;
-    };
-  }, []);
-
   const load = useCallback(async () => {
-    const seq = ++loadSeqRef.current;
     try {
       const [h, hz, p] = await Promise.all([
         raahiDb.getSafeHavens(),
         raahiDb.getHazardReports(),
         raahiDb.getPosts({ category: 'route_talk' }),
       ]);
-      if (!mountedRef.current || seq !== loadSeqRef.current) return;
       setHavens(h);
       setHazards(hz);
       setPosts(p);
@@ -78,27 +63,15 @@ export default function MapPage() {
     const kick = window.setTimeout(() => void load(), 0);
     const offHazards = subscribeTable('hazard_reports', () => void load());
     const offHavens = subscribeTable('safe_havens', () => void load());
-    const offPosts = subscribeTable('posts', () => void load());
     return () => {
       window.clearTimeout(kick);
       offHazards();
       offHavens();
-      offPosts();
     };
   }, [load]);
 
-  const handleCorridorChange = (nextCorridor: string) => {
-    briefRequestIdRef.current += 1;
-    setCorridor(nextCorridor);
-    setBrief(null);
-    setBriefError(null);
-    setBriefLoading(false);
-  };
-
   const fetchBrief = useCallback(async () => {
-    const requestId = ++briefRequestIdRef.current;
     setBriefLoading(true);
-    setBriefError(null);
     try {
       const res = await fetch('/api/ai/corridor-brief', {
         method: 'POST',
@@ -110,41 +83,18 @@ export default function MapPage() {
           hazards: hazards.filter((h) => h.corridor === corridor),
         }),
       });
-      const data = (await res.json().catch(() => null)) as
-        | (CorridorBriefResponse & { error?: string })
-        | null;
-      if (!res.ok) {
-        throw new Error(data?.error || 'Could not load AI corridor brief right now. Please try again.');
-      }
-      if (!data || typeof data.summary !== 'string' || !Array.isArray(data.cautionPoints)) {
-        throw new Error('Could not load AI corridor brief right now. Please try again.');
-      }
-      if (!mountedRef.current || requestId !== briefRequestIdRef.current) return;
-      setBrief(data);
-    } catch (err) {
-      if (!mountedRef.current || requestId !== briefRequestIdRef.current) return;
+      setBrief((await res.json()) as CorridorBriefResponse);
+    } catch {
       setBrief(null);
-      setBriefError(
-        err instanceof Error && err.message
-          ? err.message
-          : 'Could not load AI corridor brief right now. Please try again.'
-      );
     } finally {
-      if (mountedRef.current && requestId === briefRequestIdRef.current) {
-        setBriefLoading(false);
-      }
+      setBriefLoading(false);
     }
   }, [corridor, preference, posts, hazards]);
 
   const useGps = () => {
-    if (typeof navigator === 'undefined' || !navigator.geolocation) {
-      setReportError('GPS unavailable — tap the map to drop a pin instead.');
-      setDrawerOpen(true);
-      return;
-    }
+    if (!navigator.geolocation) return;
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        setReportError(null);
         setPicked({ lat: pos.coords.latitude, lng: pos.coords.longitude });
         setDrawerOpen(true);
       },
@@ -154,14 +104,12 @@ export default function MapPage() {
 
   const submitReport = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (submitting) return;
     setReportError(null);
     const point = picked ?? getCorridorCoords(corridor);
     if (!description.trim()) {
       setReportError('Please describe what you are observing.');
       return;
     }
-    setSubmitting(true);
     try {
       await raahiDb.createHazardReport({
         reporter_id: activePersona?.id ?? null,
@@ -173,20 +121,12 @@ export default function MapPage() {
         description: description.trim(),
         expiryHours: expiry,
       });
-      if (mountedRef.current) {
-        setDescription('');
-        setPicked(null);
-        setDrawerOpen(false);
-      }
+      setDescription('');
+      setPicked(null);
+      setDrawerOpen(false);
       await load();
     } catch {
-      if (mountedRef.current) {
-        setReportError('Could not save the report. Please try again.');
-      }
-    } finally {
-      if (mountedRef.current) {
-        setSubmitting(false);
-      }
+      setReportError('Could not save the report. Please try again.');
     }
   };
 
@@ -199,14 +139,31 @@ export default function MapPage() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-extrabold text-[#9D174D]">{t('map.title')}</h1>
+      <header className="sense-glass sense-art-rose rounded-[28px] p-5 flex flex-wrap items-center justify-between gap-3">
+        <h1 className="flex items-center gap-2.5 text-2xl font-extrabold tracking-tight text-[#1F1B24]">
+          <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white/85 text-[#9D174D] shadow-2xs">
+            <MapPin className="h-5 w-5" aria-hidden="true" />
+          </span>
+          {t('map.title')}
+        </h1>
+        <select
+          value={corridor}
+          onChange={(e) => setCorridor(e.target.value)}
+          className="rounded-full border border-white bg-white/85 px-4 py-1.5 text-xs font-bold text-[#1F1B24] shadow-2xs outline-none"
+          aria-label="Corridor"
+        >
+          {PUNE_CORRIDORS.map((c) => (
+            <option key={c.name}>{c.name}</option>
+          ))}
+        </select>
+      </header>
 
       <div
         role="note"
         data-testid="guardrail-banner"
-        className="flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900"
+        className="sense-glass flex items-start gap-2 rounded-2xl border border-amber-300/80 bg-amber-50/75 px-4 py-2.5 text-xs font-semibold text-amber-950"
       >
-        <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+        <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
         {t('map.guardrailBanner')}
       </div>
 
@@ -217,83 +174,69 @@ export default function MapPage() {
             type="button"
             aria-pressed={preference === p.id}
             onClick={() => setPreference((cur) => (cur === p.id ? null : p.id))}
-            className={`rounded-full border px-3.5 py-1.5 text-xs font-bold ${
+            className={`rounded-full px-4 py-1.5 text-xs font-bold transition-all cursor-pointer ${
               preference === p.id
-                ? 'border-[#9D174D] bg-[#9D174D] text-white'
-                : 'border-[#F3E4DC] bg-white text-[#6B5B65]'
+                ? 'bg-white text-[#1F1B24] shadow-sm'
+                : 'bg-white/45 border border-white/75 text-[#5C5563] hover:bg-white/70'
             }`}
           >
             {p.label}
           </button>
         ))}
-        <select
-          value={corridor}
-          onChange={(e) => handleCorridorChange(e.target.value)}
-          className="ml-auto rounded-lg border border-[#F3E4DC] bg-white px-2 py-1.5 text-xs"
-          aria-label="Corridor"
-        >
-          {PUNE_CORRIDORS.map((c) => (
-            <option key={c.name} value={c.name}>
-              {c.name}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      <SafetyMap
-        havens={havens}
-        hazards={hazards}
-        center={getCorridorCoords(corridor)}
-        preference={preference}
-        picked={picked}
-        onPick={(pt) => {
-          setReportError(null);
-          setPicked(pt);
-          setDrawerOpen(true);
-        }}
-      />
-
-      <div className="flex flex-wrap items-center gap-4 text-xs font-semibold text-[#6B5B65]">
-        <span>
-          <span className="mr-1 inline-block h-3 w-3 rounded-full bg-[#059669]" />
-          {t('map.legendHavens')} ({havens.length})
-        </span>
-        <span>
-          <span className="mr-1 inline-block h-3 w-3 rounded-full bg-[#D97706]" />
-          {t('map.legendHazards')} ({hazards.length})
-        </span>
         <button
           type="button"
-          aria-expanded={drawerOpen}
           onClick={() => setDrawerOpen((v) => !v)}
-          className="ml-auto rounded-xl bg-[#9D174D] px-4 py-2 text-sm font-bold text-white"
+          className="ml-auto rounded-full bg-[#9D174D] px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-[#831843] transition-colors cursor-pointer"
         >
           {t('map.reportButton')}
         </button>
+      </div>
+
+      <div className="sense-glass rounded-[28px] p-2">
+        <SafetyMap
+          havens={havens}
+          hazards={hazards}
+          center={getCorridorCoords(corridor)}
+          preference={preference}
+          picked={picked}
+          onPick={(pt) => {
+            setPicked(pt);
+            setDrawerOpen(true);
+          }}
+        />
+      </div>
+
+      <div className="flex flex-wrap items-center gap-4 px-2 text-xs font-semibold text-[#5C5563]">
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-white/65 px-3 py-1">
+          <span className="h-2.5 w-2.5 rounded-full bg-[#059669]" />
+          {t('map.legendHavens')} ({havens.length})
+        </span>
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-white/65 px-3 py-1">
+          <span className="h-2.5 w-2.5 rounded-full bg-[#D97706]" />
+          {t('map.legendHazards')} ({hazards.length})
+        </span>
       </div>
 
       {drawerOpen && (
         <form
           onSubmit={submitReport}
           data-testid="report-drawer"
-          className="grid gap-3 rounded-2xl border border-[#F3E4DC] bg-white p-4 sm:grid-cols-2"
+          className="sense-glass-strong grid gap-3.5 rounded-[28px] p-5 sm:grid-cols-2"
         >
-          <h2 className="text-base font-bold sm:col-span-2">{t('map.reportTitle')}</h2>
-          <label className="space-y-1 text-xs font-semibold text-[#6B5B65]">
+          <h2 className="text-base font-bold text-[#1F1B24] sm:col-span-2">{t('map.reportTitle')}</h2>
+          <label className="space-y-1 text-xs font-semibold text-[#6C6474]">
             {t('map.reportCategory')}
             <select
               value={category}
               onChange={(e) => setCategory(e.target.value as HazardCategory)}
-              className="w-full rounded-lg border border-[#F3E4DC] bg-white px-2 py-1.5 text-sm font-normal"
+              className="w-full rounded-2xl border border-white bg-white/85 px-3 py-2 text-sm font-normal text-[#1F1B24] outline-none"
             >
               {CATEGORIES.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
+                <option key={c}>{c}</option>
               ))}
             </select>
           </label>
-          <label className="space-y-1 text-xs font-semibold text-[#6B5B65]">
+          <label className="space-y-1 text-xs font-semibold text-[#6C6474]">
             {t('map.reportSeverity')}: {severity}
             <input
               type="range"
@@ -305,7 +248,7 @@ export default function MapPage() {
             />
           </label>
           <fieldset className="space-y-1 sm:col-span-2">
-            <legend className="text-xs font-semibold text-[#6B5B65]">{t('map.reportExpiry')}</legend>
+            <legend className="text-xs font-semibold text-[#6C6474]">{t('map.reportExpiry')}</legend>
             <div className="flex gap-2">
               {EXPIRIES.map((h) => (
                 <button
@@ -313,10 +256,10 @@ export default function MapPage() {
                   type="button"
                   aria-pressed={expiry === h}
                   onClick={() => setExpiry(h)}
-                  className={`rounded-full border px-3 py-1 text-xs font-bold ${
+                  className={`rounded-full px-3.5 py-1 text-xs font-bold cursor-pointer ${
                     expiry === h
-                      ? 'border-[#9D174D] bg-[#9D174D] text-white'
-                      : 'border-[#F3E4DC] text-[#6B5B65]'
+                      ? 'bg-[#9D174D] text-white shadow-xs'
+                      : 'bg-white/75 border border-white text-[#5C5563]'
                   }`}
                 >
                   {expiryLabel[h]}
@@ -325,24 +268,20 @@ export default function MapPage() {
             </div>
           </fieldset>
           <div className="space-y-1 sm:col-span-2">
-            <label htmlFor="hazard-description" className="text-xs font-semibold text-[#6B5B65]">
-              {t('map.reportDescription')}
-            </label>
+            <label className="text-xs font-semibold text-[#6C6474]">{t('map.reportDescription')}</label>
             <div className="flex gap-2">
               <textarea
-                id="hazard-description"
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 rows={2}
-                className="w-full rounded-lg border border-[#F3E4DC] p-2 text-sm"
+                className="w-full rounded-2xl border border-white bg-white/85 p-3 text-sm text-[#1F1B24] outline-none"
               />
               <VoiceInputButton
-                disabled={submitting}
                 onTranscript={(text) => setDescription((prev) => `${prev}${prev ? ' ' : ''}${text}`)}
               />
             </div>
           </div>
-          <p className="text-xs text-[#6B5B65] sm:col-span-2">
+          <p className="text-xs text-[#6C6474] sm:col-span-2">
             {picked
               ? `Pin: ${picked.lat.toFixed(4)}, ${picked.lng.toFixed(4)}`
               : 'Tap the map to drop a pin, or use GPS. Defaults to corridor centre.'}
@@ -356,14 +295,13 @@ export default function MapPage() {
             <button
               type="button"
               onClick={useGps}
-              className="inline-flex items-center gap-1 rounded-xl border border-[#F3E4DC] px-3 py-2 text-xs font-bold text-[#6B5B65]"
+              className="inline-flex items-center gap-1 rounded-full border border-white bg-white/80 px-4 py-2 text-xs font-bold text-[#5C5563] cursor-pointer"
             >
               <LocateFixed className="h-4 w-4" aria-hidden="true" /> GPS
             </button>
             <button
               type="submit"
-              disabled={submitting}
-              className="rounded-xl bg-[#9D174D] px-4 py-2 text-sm font-bold text-white disabled:opacity-50"
+              className="rounded-full bg-[#9D174D] px-5 py-2 text-xs font-bold text-white shadow-sm cursor-pointer"
             >
               {t('map.reportSubmit')}
             </button>
@@ -371,29 +309,28 @@ export default function MapPage() {
         </form>
       )}
 
-      <section className="space-y-3 rounded-2xl border border-[#F3E4DC] bg-[#FFF5EF] p-4">
+      {/* Sense AI Companion Brief Card */}
+      <section className="sense-glass sense-dots space-y-3 rounded-[28px] p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="flex items-center gap-2 text-base font-bold text-[#9D174D]">
-            <Sparkles className="h-4 w-4" aria-hidden="true" />
-            {t('map.aiBriefTitle')} — {corridor}
-          </h2>
+          <div className="flex items-center gap-2.5">
+            <span className="sense-orb h-7 w-7 rounded-full shrink-0" aria-hidden="true" />
+            <h2 className="flex items-center gap-1.5 text-base font-bold text-[#1F1B24]">
+              <Sparkles className="h-4 w-4 text-[#E06A5A]" aria-hidden="true" />
+              {t('map.aiBriefTitle')} — {corridor}
+            </h2>
+          </div>
           <button
             type="button"
             onClick={() => void fetchBrief()}
             disabled={briefLoading}
-            className="rounded-xl bg-[#9D174D] px-4 py-2 text-xs font-bold text-white disabled:opacity-60"
+            className="rounded-full bg-white px-4 py-2 text-xs font-bold text-[#1F1B24] shadow-sm hover:bg-rose-50 disabled:opacity-60 cursor-pointer"
           >
             {briefLoading ? '…' : t('map.aiBriefButton')}
           </button>
         </div>
-        {briefError && (
-          <p role="alert" className="text-xs font-semibold text-red-700">
-            {briefError}
-          </p>
-        )}
         {brief && (
-          <div data-testid="corridor-brief" className="space-y-2 text-sm text-[#1F1720]">
-            <p>{brief.summary}</p>
+          <div data-testid="corridor-brief" className="space-y-2 rounded-2xl bg-white/75 p-4 text-sm text-[#1F1B24]">
+            <p className="leading-relaxed">{brief.summary}</p>
             <p>
               <strong>Lighting:</strong> {brief.lightingStatus}
             </p>
@@ -401,13 +338,13 @@ export default function MapPage() {
               <strong>Crowd vitality:</strong> {brief.crowdVitality}
             </p>
             {brief.cautionPoints.length > 0 && (
-              <ul className="list-disc pl-5 text-xs">
+              <ul className="list-disc pl-5 text-xs text-[#5C5563]">
                 {brief.cautionPoints.map((c, i) => (
                   <li key={i}>{c}</li>
                 ))}
               </ul>
             )}
-            <p className="text-xs font-semibold text-[#6B5B65]">{brief.disclaimer}</p>
+            <p className="text-xs font-semibold text-[#6C6474]">{brief.disclaimer}</p>
           </div>
         )}
       </section>

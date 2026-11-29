@@ -173,38 +173,40 @@ export default function VaultPage() {
 
   return (
     <div className="space-y-5">
-      <header className="space-y-1">
-        <h1 className="flex items-center gap-2 text-2xl font-extrabold text-[#9D174D]">
-          <Lock className="h-6 w-6" aria-hidden="true" />
+      <header className="sense-glass sense-art-rose rounded-[28px] p-6 space-y-1.5">
+        <h1 className="flex items-center gap-2.5 text-2xl font-extrabold tracking-tight text-[#1F1B24]">
+          <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white/85 text-[#9D174D] shadow-2xs">
+            <Lock className="h-5 w-5" aria-hidden="true" />
+          </span>
           {t('vault.title')}
         </h1>
-        <p className="text-sm text-[#6B5B65]">{t('vault.subtitle')}</p>
+        <p className="text-sm text-[#5C5563]">{t('vault.subtitle')}</p>
       </header>
 
-      <section className="space-y-3 rounded-2xl border border-[#F3E4DC] bg-white p-4">
-        <label className="flex cursor-pointer items-start gap-2 text-sm">
+      <section className="sense-glass-strong space-y-4 rounded-[28px] p-5">
+        <label className="flex cursor-pointer items-start gap-2.5 text-sm text-[#1F1B24]">
           <input
             type="checkbox"
             checked={consent}
             onChange={(e) => setConsent(e.target.checked)}
-            className="mt-0.5 accent-[#9D174D]"
+            className="mt-1 accent-[#9D174D]"
           />
           {t('vault.consentLabel')}
         </label>
 
         <fieldset>
-          <legend className="mb-1 text-xs font-semibold text-[#6B5B65]">{t('vault.expiryLabel')}</legend>
-          <div className="flex gap-2">
+          <legend className="mb-1.5 text-xs font-semibold text-[#6C6474]">{t('vault.expiryLabel')}</legend>
+          <div className="flex flex-wrap gap-2">
             {EXPIRIES.map((opt) => (
               <button
                 key={opt.hours}
                 type="button"
                 aria-pressed={expiry === opt.hours}
                 onClick={() => setExpiry(opt.hours)}
-                className={`rounded-full border px-3 py-1 text-xs font-bold ${
+                className={`rounded-full px-4 py-1.5 text-xs font-bold transition-all cursor-pointer ${
                   expiry === opt.hours
-                    ? 'border-[#9D174D] bg-[#9D174D] text-white'
-                    : 'border-[#F3E4DC] text-[#6B5B65]'
+                    ? 'bg-[#9D174D] text-white shadow-xs'
+                    : 'bg-white/75 border border-white text-[#5C5563] hover:bg-white'
                 }`}
               >
                 {t(opt.key)}
@@ -217,7 +219,7 @@ export default function VaultPage() {
           <button
             type="button"
             onClick={stop}
-            className="inline-flex items-center gap-2 rounded-xl bg-red-600 px-4 py-2 text-sm font-bold text-white"
+            className="inline-flex items-center gap-2 rounded-full bg-red-600 px-5 py-2.5 text-sm font-bold text-white shadow-sm cursor-pointer"
           >
             <Square className="h-4 w-4" aria-hidden="true" />
             {t('vault.stopRecording')}
@@ -227,7 +229,7 @@ export default function VaultPage() {
             type="button"
             disabled={!consent}
             onClick={() => void start()}
-            className="inline-flex items-center gap-2 rounded-xl bg-[#9D174D] px-4 py-2 text-sm font-bold text-white disabled:opacity-50"
+            className="inline-flex items-center gap-2 rounded-full bg-[#9D174D] px-5 py-2.5 text-sm font-bold text-white shadow-sm disabled:opacity-50 cursor-pointer"
           >
             <Mic className="h-4 w-4" aria-hidden="true" />
             {t('vault.startRecording')}
@@ -240,30 +242,30 @@ export default function VaultPage() {
         )}
       </section>
 
-      <ul className="space-y-3">
+      <ul className="space-y-3.5">
         {entries.map((entry) => {
           const plain = revealed[entry.id];
           return (
             <li
               key={entry.id}
               data-testid="vault-entry"
-              className="space-y-2 rounded-2xl border border-[#F3E4DC] bg-white p-4"
+              className="sense-glass space-y-2.5 rounded-[24px] p-5"
             >
-              <div className="flex flex-wrap items-center gap-2 text-xs text-[#6B5B65]">
+              <div className="flex flex-wrap items-center gap-2 text-xs text-[#5C5563]">
                 <ShieldCheck className="h-4 w-4 text-[#059669]" aria-hidden="true" />
-                <span className="font-semibold">{new Date(entry.createdAt).toLocaleString()}</span>
+                <span className="font-semibold text-[#1F1B24]">{new Date(entry.createdAt).toLocaleString()}</span>
                 <span>• {entry.sourceMode}</span>
-                <span className="rounded-full bg-amber-50 px-2 py-0.5 font-bold text-amber-800">
+                <span className="rounded-full bg-amber-50/90 px-2.5 py-0.5 font-bold text-amber-800">
                   {countdown(entry.expiresAt)}
                 </span>
               </div>
-              <p className="text-[11px] font-semibold text-[#6B5B65]">{t('vault.ciphertextLabel')}</p>
-              <code className="block break-all rounded-lg bg-[#1F1720] p-2 text-[11px] text-emerald-300">
+              <p className="text-[11px] font-semibold text-[#6C6474]">{t('vault.ciphertextLabel')}</p>
+              <code className="block break-all rounded-2xl bg-[#1F1B24] p-3 text-[11px] text-emerald-300">
                 {entry.cipherBase64.slice(0, 96)}…
               </code>
               {plain && (
-                <div className="space-y-1 rounded-lg bg-emerald-50 p-2 text-xs text-emerald-900">
-                  <p>{plain.note}</p>
+                <div className="space-y-1 rounded-2xl bg-emerald-50/90 p-3 text-xs text-emerald-950">
+                  <p className="font-semibold">{plain.note}</p>
                   <p>
                     {plain.corridor} • {plain.lat.toFixed(4)}, {plain.lng.toFixed(4)}
                   </p>
@@ -271,16 +273,16 @@ export default function VaultPage() {
                     <audio
                       controls
                       src={`data:${plain.mimeType};base64,${plain.audioBase64}`}
-                      className="w-full"
+                      className="w-full pt-1"
                     />
                   )}
                 </div>
               )}
-              <div className="flex gap-2">
+              <div className="flex gap-2 pt-1">
                 <button
                   type="button"
                   onClick={() => void reveal(entry)}
-                  className="inline-flex items-center gap-1 rounded-xl border border-[#9D174D] px-3 py-1.5 text-xs font-bold text-[#9D174D]"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-1.5 text-xs font-bold text-[#9D174D] shadow-2xs cursor-pointer"
                 >
                   <Unlock className="h-3.5 w-3.5" aria-hidden="true" />
                   {t('vault.decryptButton')}
@@ -288,7 +290,7 @@ export default function VaultPage() {
                 <button
                   type="button"
                   onClick={() => remove(entry.id)}
-                  className="inline-flex items-center gap-1 rounded-xl border border-red-300 px-3 py-1.5 text-xs font-bold text-red-700"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-red-50 px-4 py-1.5 text-xs font-bold text-red-700 cursor-pointer"
                 >
                   <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                   {t('vault.deleteButton')}

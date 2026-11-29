@@ -21,10 +21,10 @@ const STATUSES: Array<{ id: CivicTicketStatus; key: TranslationKey }> = [
 ];
 
 const SEVERITY_STYLE: Record<string, string> = {
-  critical: 'bg-red-100 text-red-800',
-  high: 'bg-orange-100 text-orange-800',
-  medium: 'bg-amber-100 text-amber-800',
-  low: 'bg-emerald-100 text-emerald-800',
+  critical: 'bg-red-100/90 text-red-800',
+  high: 'bg-orange-100/90 text-orange-800',
+  medium: 'bg-amber-100/90 text-amber-800',
+  low: 'bg-emerald-100/90 text-emerald-800',
 };
 
 function median(values: number[]): number {
@@ -135,32 +135,34 @@ export default function CivicPage() {
 
   return (
     <div className="space-y-5">
-      <header className="space-y-1">
-        <h1 className="flex items-center gap-2 text-2xl font-extrabold text-[#9D174D]">
-          <Building2 className="h-6 w-6" aria-hidden="true" />
+      <header className="sense-glass sense-art-sage rounded-[28px] p-6 space-y-1.5">
+        <h1 className="flex items-center gap-2.5 text-2xl font-extrabold tracking-tight text-[#1F1B24]">
+          <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white/85 text-[#9D174D] shadow-2xs">
+            <Building2 className="h-5 w-5" aria-hidden="true" />
+          </span>
           {t('civic.title')}
         </h1>
-        <p className="text-sm text-[#6B5B65]">{t('civic.subtitle')}</p>
+        <p className="text-sm text-[#5C5563]">{t('civic.subtitle')}</p>
       </header>
 
       <div
         role="note"
         data-testid="zero-pii-banner"
-        className="flex items-start gap-2 rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-900"
+        className="sense-glass flex items-start gap-2 rounded-2xl border border-emerald-300/80 bg-emerald-50/75 px-4 py-2.5 text-xs font-semibold text-emerald-950"
       >
-        <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+        <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#059669]" aria-hidden="true" />
         {t('civic.zeroPiiBanner')}
       </div>
 
-      <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <section className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
         {cards.map((card) => (
           <div
             key={card.id}
             data-testid={card.id}
-            className="rounded-2xl border border-[#F3E4DC] bg-white p-4 shadow-xs"
+            className="sense-glass-strong rounded-[24px] p-4"
           >
-            <p className="text-xs font-semibold text-[#6B5B65]">{card.label}</p>
-            <p className="mt-1 text-3xl font-extrabold text-[#9D174D]">{card.value}</p>
+            <p className="text-xs font-semibold text-[#6C6474]">{card.label}</p>
+            <p className="mt-1.5 text-3xl font-extrabold tracking-tight text-[#1F1B24]">{card.value}</p>
           </div>
         ))}
       </section>
@@ -170,7 +172,7 @@ export default function CivicPage() {
           type="button"
           onClick={() => void cluster()}
           disabled={clustering}
-          className="inline-flex items-center gap-2 rounded-xl bg-[#9D174D] px-4 py-2 text-sm font-bold text-white disabled:opacity-60"
+          className="inline-flex items-center gap-2 rounded-full bg-[#9D174D] px-5 py-2 text-xs font-bold text-white shadow-sm hover:bg-[#831843] disabled:opacity-60 cursor-pointer"
         >
           <Sparkles className="h-4 w-4" aria-hidden="true" />
           {clustering ? '…' : t('civic.clusterButton')}
@@ -178,7 +180,7 @@ export default function CivicPage() {
         <select
           value={corridorFilter}
           onChange={(e) => setCorridorFilter(e.target.value)}
-          className="ml-auto rounded-lg border border-[#F3E4DC] bg-white px-2 py-1.5 text-xs"
+          className="ml-auto rounded-full border border-white bg-white/80 px-3.5 py-1.5 text-xs font-semibold text-[#1F1B24] outline-none"
           aria-label="Corridor filter"
         >
           <option value="all">All corridors</option>
@@ -189,7 +191,7 @@ export default function CivicPage() {
         <select
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value as CivicTicketStatus | 'all')}
-          className="rounded-lg border border-[#F3E4DC] bg-white px-2 py-1.5 text-xs"
+          className="rounded-full border border-white bg-white/80 px-3.5 py-1.5 text-xs font-semibold text-[#1F1B24] outline-none"
           aria-label="Status filter"
         >
           <option value="all">All statuses</option>
@@ -206,38 +208,38 @@ export default function CivicPage() {
         </p>
       )}
 
-      <div className="overflow-x-auto rounded-2xl border border-[#F3E4DC] bg-white">
+      <div className="sense-glass-strong overflow-x-auto rounded-[28px]">
         <table className="w-full min-w-[720px] text-left text-sm">
-          <thead className="bg-[#FFF5EF] text-xs uppercase text-[#6B5B65]">
+          <thead className="border-b border-white/80 bg-white/50 text-xs uppercase text-[#6C6474]">
             <tr>
-              <th className="px-3 py-2">Ticket</th>
-              <th className="px-3 py-2">Corridor</th>
-              <th className="px-3 py-2">Reports</th>
-              <th className="px-3 py-2">Severity</th>
-              <th className="px-3 py-2">Assigned to</th>
-              <th className="px-3 py-2">Status</th>
+              <th className="px-4 py-3">Ticket</th>
+              <th className="px-4 py-3">Corridor</th>
+              <th className="px-4 py-3">Reports</th>
+              <th className="px-4 py-3">Severity</th>
+              <th className="px-4 py-3">Assigned to</th>
+              <th className="px-4 py-3">Status</th>
             </tr>
           </thead>
           <tbody>
             {visible.map((tk) => (
-              <tr key={tk.id} data-testid="ticket-row" className="border-t border-[#F3E4DC]">
-                <td className="px-3 py-2 font-semibold">{tk.title}</td>
-                <td className="px-3 py-2 text-xs">{tk.corridor}</td>
-                <td className="px-3 py-2">{tk.report_count}</td>
-                <td className="px-3 py-2">
+              <tr key={tk.id} data-testid="ticket-row" className="border-t border-white/70">
+                <td className="px-4 py-3 font-semibold text-[#1F1B24]">{tk.title}</td>
+                <td className="px-4 py-3 text-xs text-[#5C5563]">{tk.corridor}</td>
+                <td className="px-4 py-3 font-semibold">{tk.report_count}</td>
+                <td className="px-4 py-3">
                   <span
-                    className={`rounded-full px-2 py-0.5 text-xs font-bold ${SEVERITY_STYLE[tk.severity] ?? ''}`}
+                    className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${SEVERITY_STYLE[tk.severity] ?? ''}`}
                   >
                     {tk.severity}
                   </span>
                 </td>
-                <td className="px-3 py-2 text-xs">{tk.assigned_org}</td>
-                <td className="px-3 py-2">
+                <td className="px-4 py-3 text-xs text-[#5C5563]">{tk.assigned_org}</td>
+                <td className="px-4 py-3">
                   <select
                     value={tk.status}
                     onChange={(e) => void changeStatus(tk.id, e.target.value as CivicTicketStatus)}
                     aria-label={`Status for ${tk.title}`}
-                    className="rounded-lg border border-[#F3E4DC] bg-white px-2 py-1 text-xs"
+                    className="rounded-full border border-white bg-white/85 px-3 py-1 text-xs font-semibold text-[#1F1B24] outline-none"
                   >
                     {STATUSES.map((s) => (
                       <option key={s.id} value={s.id}>

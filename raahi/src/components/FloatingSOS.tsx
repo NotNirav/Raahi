@@ -203,7 +203,7 @@ export function FloatingSOS() {
   return (
     <>
       {incoming.length > 0 && (
-        <div className="fixed inset-x-3 top-16 z-50 mx-auto flex max-w-lg flex-col gap-2">
+        <div className="fixed inset-x-3 top-20 z-50 mx-auto flex max-w-lg flex-col gap-2">
           {incoming.slice(0, 2).map((a) => {
             const joined = responders.some(
               (r) => r.alert_id === a.id && r.responder_id === personaId
@@ -213,14 +213,14 @@ export function FloatingSOS() {
                 key={a.id}
                 role="alert"
                 data-testid="responder-banner"
-                className={`rounded-2xl border-2 p-3 shadow-xl ${
+                className={`sense-glass-strong rounded-[24px] border-2 p-4 shadow-xl ${
                   a.alert_type === 'red_sos'
-                    ? 'border-red-600 bg-red-50'
-                    : 'border-amber-500 bg-amber-50'
+                    ? 'border-red-500/80 bg-red-50/90'
+                    : 'border-amber-400/80 bg-amber-50/90'
                 }`}
               >
                 <div className="flex items-start gap-2">
-                  <div className="flex-1 space-y-1 text-xs text-[#1F1720]">
+                  <div className="flex-1 space-y-1 text-xs text-[#1F1B24]">
                     <p className="text-sm font-extrabold">
                       {t('sos.responderBannerTitle')} —{' '}
                       {a.alert_type === 'red_sos' ? t('sos.redButton') : t('sos.yellowButton')}
@@ -239,7 +239,7 @@ export function FloatingSOS() {
                     type="button"
                     aria-label="Dismiss alert"
                     onClick={() => setDismissed((d) => [...d, a.id])}
-                    className="rounded-md p-0.5 text-[#6B5B65]"
+                    className="rounded-full p-1 text-[#6C6474] hover:bg-white/60"
                   >
                     <X className="h-4 w-4" aria-hidden="true" />
                   </button>
@@ -248,7 +248,7 @@ export function FloatingSOS() {
                   type="button"
                   disabled={joined}
                   onClick={() => void respond(a)}
-                  className="mt-2 w-full rounded-xl bg-[#059669] px-3 py-2 text-xs font-bold text-white disabled:opacity-60"
+                  className="mt-2.5 w-full rounded-full bg-[#059669] px-4 py-2 text-xs font-bold text-white shadow-xs disabled:opacity-60 cursor-pointer"
                 >
                   {joined ? `${t('sos.peersEnRouteLabel')} ✓` : t('sos.onMyWayButton')}
                 </button>
@@ -258,21 +258,21 @@ export function FloatingSOS() {
         </div>
       )}
 
-      <div className="fixed bottom-20 right-4 z-40 flex flex-col items-end gap-2 md:bottom-6 md:right-6">
+      <div className="fixed bottom-20 right-4 z-40 flex flex-col items-end gap-2.5 md:bottom-6 md:right-6">
         {countdown !== null && (
           <div
             role="alertdialog"
             data-testid="sos-countdown"
-            className="w-64 space-y-2 rounded-2xl border-2 border-red-600 bg-white p-3 text-center shadow-xl"
+            className="sense-glass-strong w-64 space-y-2.5 rounded-[26px] border-2 border-red-500 p-4 text-center shadow-2xl"
           >
             <p className="text-4xl font-extrabold text-red-600">{Math.max(countdown, 0)}</p>
-            <p className="text-xs font-semibold text-[#1F1720]">
+            <p className="text-xs font-semibold text-[#1F1B24]">
               {t('sos.redButton')} — dispatching in {Math.max(countdown, 0)}s
             </p>
             <button
               type="button"
               onClick={cancelCountdown}
-              className="w-full rounded-xl bg-[#1F1720] px-3 py-2 text-xs font-bold text-white"
+              className="w-full rounded-full bg-[#1F1B24] px-4 py-2 text-xs font-bold text-white cursor-pointer"
             >
               {t('sos.cancelCountdown')}
             </button>
@@ -282,11 +282,11 @@ export function FloatingSOS() {
         {myAlert && myAlert.alert_type === 'red_sos' && (
           <div
             data-testid="dispatch-card"
-            className="w-72 space-y-2 rounded-2xl border-2 border-red-600 bg-white p-3 shadow-xl"
+            className="sense-glass-strong w-72 space-y-2.5 rounded-[26px] border-2 border-red-500 p-4 shadow-2xl"
           >
             <p className="text-sm font-extrabold text-red-700">{t('sos.dispatchCardTitle')}</p>
             {myAlert.police_dispatch_id ? (
-              <div className="space-y-1 text-xs text-[#1F1720]">
+              <div className="space-y-1 text-xs text-[#1F1B24]">
                 <p>
                   <strong>{t('sos.cadTicketLabel')}:</strong> {myAlert.police_dispatch_id}
                 </p>
@@ -296,13 +296,13 @@ export function FloatingSOS() {
                 {myAlert.sms_fallback_text && (
                   <>
                     <p className="pt-1 font-semibold">{t('sos.smsFallbackLabel')}</p>
-                    <code className="block break-words rounded-lg bg-[#1F1720] p-2 text-[11px] text-emerald-300">
+                    <code className="block break-words rounded-xl bg-[#1F1B24] p-2.5 text-[11px] text-emerald-300">
                       {myAlert.sms_fallback_text}
                     </code>
                     <button
                       type="button"
                       onClick={() => void copySms(myAlert.sms_fallback_text as string)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-[#F3E4DC] px-2 py-1 font-bold text-[#9D174D]"
+                      className="inline-flex items-center gap-1 rounded-full bg-white px-3 py-1 font-bold text-[#9D174D] shadow-2xs cursor-pointer"
                     >
                       <Copy className="h-3 w-3" aria-hidden="true" />
                       {copied ? 'Copied' : t('sos.copySmsButton')}
@@ -311,7 +311,7 @@ export function FloatingSOS() {
                 )}
               </div>
             ) : (
-              <p className="text-xs text-[#6B5B65]">Contacting police dispatch…</p>
+              <p className="text-xs text-[#6C6474]">Contacting police dispatch…</p>
             )}
             <p
               data-testid="peers-en-route"
@@ -324,7 +324,7 @@ export function FloatingSOS() {
             <button
               type="button"
               onClick={() => void resolveMine()}
-              className="w-full rounded-xl bg-[#059669] px-3 py-2 text-xs font-bold text-white"
+              className="w-full rounded-full bg-[#059669] px-4 py-2 text-xs font-bold text-white cursor-pointer"
             >
               {t('sos.resolveButton')}
             </button>
@@ -334,25 +334,25 @@ export function FloatingSOS() {
         {notice && (
           <div
             role="status"
-            className="flex max-w-xs items-start gap-2 rounded-2xl border border-[#F3E4DC] bg-[#FFFBF7] px-3.5 py-2.5 text-xs text-[#1F1720] shadow-lg"
+            className="sense-glass-strong flex max-w-xs items-start gap-2 rounded-2xl px-3.5 py-2.5 text-xs text-[#1F1B24] shadow-lg"
           >
             <span className="flex-1 leading-relaxed">{notice}</span>
             <button
               type="button"
               onClick={() => setNotice(null)}
               aria-label="Close SOS notice"
-              className="cursor-pointer rounded-md p-0.5 text-[#6B5B65] hover:bg-[#FFF5EF]"
+              className="cursor-pointer rounded-full p-0.5 text-[#6C6474] hover:bg-white/60"
             >
               <X className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
           </div>
         )}
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 rounded-full sense-glass p-1.5 shadow-xl">
           <button
             type="button"
             onClick={() => void sendYellow()}
-            className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-full bg-[#D97706] px-4 py-3 text-xs font-bold text-white shadow-lg transition-colors hover:bg-amber-700 sm:text-sm"
+            className="inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-full bg-[#D97706] px-4 py-2.5 text-xs font-bold text-white shadow-sm transition-all hover:bg-amber-700 sm:text-sm"
           >
             <BellRing className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>{t('sos.yellowButton')}</span>
@@ -360,7 +360,7 @@ export function FloatingSOS() {
           <button
             type="button"
             onClick={startRed}
-            className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-full bg-[#DC2626] px-4 py-3 text-xs font-bold text-white shadow-lg transition-colors hover:bg-red-700 sm:text-sm"
+            className="inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-full bg-[#DC2626] px-4 py-2.5 text-xs font-bold text-white shadow-sm transition-all hover:bg-red-700 sm:text-sm"
           >
             <ShieldAlert className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>{t('sos.redButton')}</span>

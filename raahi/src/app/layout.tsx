@@ -1,8 +1,14 @@
 import type { Metadata, Viewport } from 'next';
-import { Geist, Geist_Mono } from 'next/font/google';
+import { Geist, Geist_Mono, Plus_Jakarta_Sans } from 'next/font/google';
 import AppShell from '@/components/AppShell';
 import { PersonaProvider } from '@/context/PersonaContext';
 import './globals.css';
+
+const plusJakarta = Plus_Jakarta_Sans({
+  variable: '--font-plus-jakarta',
+  subsets: ['latin'],
+  weight: ['400', '500', '600', '700', '800'],
+});
 
 const geistSans = Geist({
   variable: '--font-geist-sans',
@@ -35,9 +41,9 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${plusJakarta.variable} ${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col bg-[#FFFBF7] text-[#1F1720]">
+      <body className="min-h-full flex flex-col text-[#1F1B24]">
         <PersonaProvider>
           <AppShell>{children}</AppShell>
         </PersonaProvider>
