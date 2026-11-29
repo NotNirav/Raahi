@@ -25,7 +25,7 @@ import {
   triggerDoubleEscape,
   triggerRedSos,
   triggerYellowPing,
-  updateCivicTicketRowStatus,
+  selectCivicTicketStatus,
   vouchRiya,
   waitForMapReady,
 } from '../lib/actions.mjs';
@@ -274,7 +274,7 @@ export const tier3Tests = [
         const kpiT2 = await findKpiCard(tab2, /Verified Reports Resolved/i);
         const before = await extractKpiNumber(kpiT2);
 
-        await updateCivicTicketRowStatus(tab1, 'resolved', { excludeCurrentStatus: 'resolved' });
+        await selectCivicTicketStatus(tab1, { targetStatus: 'resolved', excludeCurrentStatus: 'resolved' });
         await tab2.waitForTimeout(450);
         const after = await extractKpiNumber(kpiT2);
         assert.ok(after >= before + 1, `Expected Tab 2 resolved KPI to increment (${before} -> ${after})`);

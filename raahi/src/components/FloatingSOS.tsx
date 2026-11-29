@@ -1,60 +1,373 @@
 'use client';
 
-import React, { useState } from 'react';
-import { BellRing, ShieldAlert, X } from 'lucide-react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { BellRing, Copy, ShieldAlert, Users, X } from 'lucide-react';
 import { usePersona } from '@/context/PersonaContext';
+import { raahiDb, subscribeTable } from '@/lib/supabase';
+import {
+  getCorridorCoords,
+  type SosAlert,
+  type SosAlertType,
+  type SosDispatchResponse,
+  type SosResponder,
+} from '@/types/raahi';
+
+const COUNTDOWN_SECONDS = 5;
+const ALERT_WINDOW_MS = 30 * 60 * 1000;
+
+function currentPosition(corridor: string): Promise<{ lat: number; lng: number }> {
+  const fallback = getCorridorCoords(corridor);
+  return new Promise((resolve) => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) return resolve(fallback);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
+      () => resolve(fallback),
+      { timeout: 2500 }
+    );
+  });
+}
 
 export function FloatingSOS() {
   const { t, activePersona } = usePersona();
   const [notice, setNotice] = useState<string | null>(null);
+  const [countdown, setCountdown] = useState<number | null>(null);
+  const [myAlertId, setMyAlertId] = useState<string | null>(null);
+  const [alerts, setAlerts] = useState<SosAlert[]>([]);
+  const [responders, setResponders] = useState<SosResponder[]>([]);
+  const [copied, setCopied] = useState(false);
+  const [dismissed, setDismissed] = useState<string[]>([]);
+  const firedRef = useRef(false);
+
+  const personaId = activePersona?.id ?? null;
+
+  const load = useCallback(async () => {
+    try {
+      const [a, r] = await Promise.all([
+        raahiDb.getSosAlerts({ status: 'active' }),
+        raahiDb.getSosResponders(),
+      ]);
+      setAlerts(a.filter((al) => Date.now() - Date.parse(al.created_at) < ALERT_WINDOW_MS));
+      setResponders(r);
+    } catch {
+      // keep previous state
+    }
+  }, []);
+
+  useEffect(() => {
+    const kick = window.setTimeout(() => void load(), 0);
+    const offA = subscribeTable('sos_alerts', () => void load());
+    const offR = subscribeTable('sos_responders', () => void load());
+    return () => {
+      window.clearTimeout(kick);
+      offA();
+      offR();
+    };
+  }, [load]);
+
+  const fireRedSos = useCallback(async () => {
+    if (!activePersona) return;
+    const pos = await currentPosition(activePersona.home_corridor);
+    try {
+      const alert = await raahiDb.createSosAlert({
+        user_id: activePersona.id,
+        alert_type: 'red_sos',
+        lat: pos.lat,
+        lng: pos.lng,
+        corridor: activePersona.home_corridor,
+      });
+      setMyAlertId(alert.id);
+      await load();
+      const res = await fetch('/api/sos/dispatch', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          alertId: alert.id,
+          userId: activePersona.id,
+          alertType: 'red_sos',
+          corridor: activePersona.home_corridor,
+          lat: pos.lat,
+          lng: pos.lng,
+          trustedPhone: activePersona.trusted_contact_phone,
+        }),
+      });
+      const dispatch = (await res.json()) as SosDispatchResponse;
+      await raahiDb.updateSosAlert(alert.id, {
+        police_dispatch_id: dispatch.cadTicketId,
+        police_eta_mins: dispatch.policeEtaMins,
+        sms_fallback_text: dispatch.smsFallbackText,
+      });
+      await load();
+    } catch {
+      setNotice('SOS saved locally but dispatch could not complete â€” use the 2G SMS fallback or call 112.');
+    }
+  }, [activePersona, load]);
+
+  useEffect(() => {
+    if (countdown === null) return;
+    if (countdown <= 0) {
+      if (!firedRef.current) {
+        firedRef.current = true;
+        const id = window.setTimeout(() => {
+          setCountdown(null);
+          void fireRedSos();
+        }, 0);
+        return () => window.clearTimeout(id);
+      }
+      return;
+    }
+    const id = window.setTimeout(() => setCountdown((c) => (c === null ? c : c - 1)), 1000);
+    return () => window.clearTimeout(id);
+  }, [countdown, fireRedSos]);
+
+  const startRed = () => {
+    if (!activePersona || countdown !== null || myAlertId) return;
+    firedRef.current = false;
+    setCountdown(COUNTDOWN_SECONDS);
+  };
+
+  const cancelCountdown = () => {
+    firedRef.current = true;
+    setCountdown(null);
+    setNotice('SOS cancelled â€” no alert was sent.');
+  };
+
+  const sendYellow = async () => {
+    if (!activePersona) return;
+    const pos = await currentPosition(activePersona.home_corridor);
+    try {
+      const type: SosAlertType = 'yellow_ping';
+      await raahiDb.createSosAlert({
+        user_id: activePersona.id,
+        alert_type: type,
+        lat: pos.lat,
+        lng: pos.lng,
+        corridor: activePersona.home_corridor,
+      });
+      setNotice('Yellow Ping sent â€” nearby verified peers have been notified (no police dispatch).');
+      await load();
+    } catch {
+      setNotice('Could not send Yellow Ping. Please try again.');
+    }
+  };
+
+  const resolveMine = async () => {
+    if (!myAlertId) return;
+    try {
+      await raahiDb.updateSosAlert(myAlertId, { status: 'resolved' });
+    } catch {
+      // ignore
+    }
+    setMyAlertId(null);
+    await load();
+  };
+
+  const respond = async (alert: SosAlert) => {
+    if (!activePersona) return;
+    try {
+      await raahiDb.addSosResponder({
+        alert_id: alert.id,
+        responder_id: activePersona.id,
+        responder_name: activePersona.display_name,
+        eta_mins: 3,
+      });
+      await load();
+    } catch {
+      setNotice('Could not register your response.');
+    }
+  };
+
+  const copySms = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1500);
+    } catch {
+      setNotice(text);
+    }
+  };
+
+  const myAlert = alerts.find((a) => a.id === myAlertId) ?? null;
+  const myResponders = responders.filter((r) => r.alert_id === myAlertId);
+  const isTier2 = (activePersona?.trust_tier ?? 1) >= 2;
+
+  const incoming =
+    isTier2 && personaId
+      ? alerts.filter(
+          (a) =>
+            a.user_id !== personaId &&
+            a.status === 'active' &&
+            !dismissed.includes(a.id)
+        )
+      : [];
 
   return (
-    <div className="fixed bottom-20 right-4 md:bottom-6 md:right-6 z-40 flex flex-col items-end gap-2">
-      {notice && (
-        <div
-          role="status"
-          className="max-w-xs rounded-2xl border border-[#F3E4DC] bg-[#FFFBF7] px-3.5 py-2.5 text-xs text-[#1F1720] shadow-lg flex items-start gap-2"
-        >
-          <span className="flex-1 leading-relaxed">{notice}</span>
-          <button
-            type="button"
-            onClick={() => setNotice(null)}
-            aria-label="Close SOS notice"
-            className="rounded-md p-0.5 text-[#6B5B65] hover:bg-[#FFF5EF] cursor-pointer"
-          >
-            <X className="h-3.5 w-3.5" aria-hidden="true" />
-          </button>
+    <>
+      {incoming.length > 0 && (
+        <div className="fixed inset-x-3 top-16 z-50 mx-auto flex max-w-lg flex-col gap-2">
+          {incoming.slice(0, 2).map((a) => {
+            const joined = responders.some(
+              (r) => r.alert_id === a.id && r.responder_id === personaId
+            );
+            return (
+              <div
+                key={a.id}
+                role="alert"
+                data-testid="responder-banner"
+                className={`rounded-2xl border-2 p-3 shadow-xl ${
+                  a.alert_type === 'red_sos'
+                    ? 'border-red-600 bg-red-50'
+                    : 'border-amber-500 bg-amber-50'
+                }`}
+              >
+                <div className="flex items-start gap-2">
+                  <div className="flex-1 space-y-1 text-xs text-[#1F1720]">
+                    <p className="text-sm font-extrabold">
+                      {t('sos.responderBannerTitle')} â€”{' '}
+                      {a.alert_type === 'red_sos' ? t('sos.redButton') : t('sos.yellowButton')}
+                    </p>
+                    <p>
+                      {a.corridor} â€¢ {a.lat.toFixed(4)}, {a.lng.toFixed(4)}
+                    </p>
+                    {a.police_dispatch_id && (
+                      <p className="font-semibold">
+                        {t('sos.cadTicketLabel')}: {a.police_dispatch_id} â€¢ {t('sos.etaLabel')}:{' '}
+                        {a.police_eta_mins}m
+                      </p>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    aria-label="Dismiss alert"
+                    onClick={() => setDismissed((d) => [...d, a.id])}
+                    className="rounded-md p-0.5 text-[#6B5B65]"
+                  >
+                    <X className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  disabled={joined}
+                  onClick={() => void respond(a)}
+                  className="mt-2 w-full rounded-xl bg-[#059669] px-3 py-2 text-xs font-bold text-white disabled:opacity-60"
+                >
+                  {joined ? `${t('sos.peersEnRouteLabel')} âœ“` : t('sos.onMyWayButton')}
+                </button>
+              </div>
+            );
+          })}
         </div>
       )}
 
-      <div className="flex items-center gap-2">
-        <button
-          type="button"
-          onClick={() =>
-            setNotice(
-              `Yellow Ping ready for ${activePersona?.display_name ?? 'commuter'} — live peer responder bridge activates in Pillar 2B.`
-            )
-          }
-          className="inline-flex items-center gap-1.5 rounded-full bg-[#D97706] px-4 py-3 text-xs sm:text-sm font-bold text-white shadow-lg hover:bg-amber-700 transition-colors cursor-pointer min-h-[44px]"
-        >
-          <BellRing className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>{t('sos.yellowButton')}</span>
-        </button>
+      <div className="fixed bottom-20 right-4 z-40 flex flex-col items-end gap-2 md:bottom-6 md:right-6">
+        {countdown !== null && (
+          <div
+            role="alertdialog"
+            data-testid="sos-countdown"
+            className="w-64 space-y-2 rounded-2xl border-2 border-red-600 bg-white p-3 text-center shadow-xl"
+          >
+            <p className="text-4xl font-extrabold text-red-600">{Math.max(countdown, 0)}</p>
+            <p className="text-xs font-semibold text-[#1F1720]">
+              {t('sos.redButton')} â€” dispatching in {Math.max(countdown, 0)}s
+            </p>
+            <button
+              type="button"
+              onClick={cancelCountdown}
+              className="w-full rounded-xl bg-[#1F1720] px-3 py-2 text-xs font-bold text-white"
+            >
+              {t('sos.cancelCountdown')}
+            </button>
+          </div>
+        )}
 
-        <button
-          type="button"
-          onClick={() =>
-            setNotice(
-              'Red SOS (5s cancel countdown + Police CAD dispatch + 2G SMS fallback) ready via /api/sos/dispatch.'
-            )
-          }
-          className="inline-flex items-center gap-1.5 rounded-full bg-[#DC2626] px-4 py-3 text-xs sm:text-sm font-bold text-white shadow-lg hover:bg-red-700 transition-colors cursor-pointer min-h-[44px]"
-        >
-          <ShieldAlert className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>{t('sos.redButton')}</span>
-        </button>
+        {myAlert && myAlert.alert_type === 'red_sos' && (
+          <div
+            data-testid="dispatch-card"
+            className="w-72 space-y-2 rounded-2xl border-2 border-red-600 bg-white p-3 shadow-xl"
+          >
+            <p className="text-sm font-extrabold text-red-700">{t('sos.dispatchCardTitle')}</p>
+            {myAlert.police_dispatch_id ? (
+              <div className="space-y-1 text-xs text-[#1F1720]">
+                <p>
+                  <strong>{t('sos.cadTicketLabel')}:</strong> {myAlert.police_dispatch_id}
+                </p>
+                <p>
+                  <strong>{t('sos.etaLabel')}:</strong> {myAlert.police_eta_mins} min
+                </p>
+                {myAlert.sms_fallback_text && (
+                  <>
+                    <p className="pt-1 font-semibold">{t('sos.smsFallbackLabel')}</p>
+                    <code className="block break-words rounded-lg bg-[#1F1720] p-2 text-[11px] text-emerald-300">
+                      {myAlert.sms_fallback_text}
+                    </code>
+                    <button
+                      type="button"
+                      onClick={() => void copySms(myAlert.sms_fallback_text as string)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-[#F3E4DC] px-2 py-1 font-bold text-[#9D174D]"
+                    >
+                      <Copy className="h-3 w-3" aria-hidden="true" />
+                      {copied ? 'Copied' : t('sos.copySmsButton')}
+                    </button>
+                  </>
+                )}
+              </div>
+            ) : (
+              <p className="text-xs text-[#6B5B65]">Contacting police dispatchâ€¦</p>
+            )}
+            <p
+              data-testid="peers-en-route"
+              className="flex items-center gap-1 text-xs font-bold text-[#059669]"
+            >
+              <Users className="h-4 w-4" aria-hidden="true" />
+              {myResponders.length} {t('sos.peersEnRouteLabel')}
+              {myResponders.length > 0 && ` â€” ${myResponders.map((r) => r.responder_name).join(', ')}`}
+            </p>
+            <button
+              type="button"
+              onClick={() => void resolveMine()}
+              className="w-full rounded-xl bg-[#059669] px-3 py-2 text-xs font-bold text-white"
+            >
+              {t('sos.resolveButton')}
+            </button>
+          </div>
+        )}
+
+        {notice && (
+          <div
+            role="status"
+            className="flex max-w-xs items-start gap-2 rounded-2xl border border-[#F3E4DC] bg-[#FFFBF7] px-3.5 py-2.5 text-xs text-[#1F1720] shadow-lg"
+          >
+            <span className="flex-1 leading-relaxed">{notice}</span>
+            <button
+              type="button"
+              onClick={() => setNotice(null)}
+              aria-label="Close SOS notice"
+              className="cursor-pointer rounded-md p-0.5 text-[#6B5B65] hover:bg-[#FFF5EF]"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </div>
+        )}
+
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => void sendYellow()}
+            className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-full bg-[#D97706] px-4 py-3 text-xs font-bold text-white shadow-lg transition-colors hover:bg-amber-700 sm:text-sm"
+          >
+            <BellRing className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>{t('sos.yellowButton')}</span>
+          </button>
+          <button
+            type="button"
+            onClick={startRed}
+            className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-full bg-[#DC2626] px-4 py-3 text-xs font-bold text-white shadow-lg transition-colors hover:bg-red-700 sm:text-sm"
+          >
+            <ShieldAlert className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>{t('sos.redButton')}</span>
+          </button>
+        </div>
       </div>
-    </div>
+    </>
   );
 }
 
