@@ -9,11 +9,15 @@ import {
   type CreateCommutePodInput,
   type CreateHazardReportInput,
   type CreatePostInput,
+  type CreatePostReplyInput,
   type CreateSosAlertInput,
   type HazardReport,
   type PeerVouch,
+  type PodLocation,
+  type PodType,
   type Post,
   type PostCategory,
+  type PostReply,
   type PostSupport,
   type Profile,
   type RaahiTableName,
@@ -23,6 +27,7 @@ import {
   type SosResponder,
   type TrustTier,
   type UpdateSosAlertPatch,
+  type UpsertPodLocationInput,
   type VerificationMethod,
   type VerificationStatus,
 } from '@/types/raahi';
@@ -38,9 +43,11 @@ interface LocalDemoStore {
   peer_vouches: PeerVouch[];
   posts: Post[];
   post_supports: PostSupport[];
+  post_replies: PostReply[];
   hazard_reports: HazardReport[];
   safe_havens: SafeHaven[];
   commute_pods: CommutePod[];
+  pod_locations: PodLocation[];
   sos_alerts: SosAlert[];
   sos_responders: SosResponder[];
   civic_tickets: CivicTicket[];
@@ -378,6 +385,50 @@ function createSeedStore(): LocalDemoStore {
         phone: '+91-2022938800',
         verified: true,
       },
+      {
+        id: '10000000-0000-0000-0000-000000000013',
+        name: 'Goodluck 24h Night Cafe & Security Point',
+        haven_type: 'cafe',
+        lat: 18.5214,
+        lng: 73.8414,
+        corridor: 'FC Road / Deccan',
+        open_24x7: true,
+        phone: '+91-2025651100',
+        verified: true,
+      },
+      {
+        id: '10000000-0000-0000-0000-000000000014',
+        name: 'Shivajinagar Metro Station Security Desk',
+        haven_type: 'campus_security',
+        lat: 18.5321,
+        lng: 73.8518,
+        corridor: 'Shivajinagar / COEP',
+        open_24x7: true,
+        phone: '+91-2025519900',
+        verified: true,
+      },
+      {
+        id: '10000000-0000-0000-0000-000000000015',
+        name: 'Phoenix Marketcity 24x7 Security Hub',
+        haven_type: 'campus_security',
+        lat: 18.5622,
+        lng: 73.9168,
+        corridor: 'Viman Nagar',
+        open_24x7: true,
+        phone: '+91-2066890100',
+        verified: true,
+      },
+      {
+        id: '10000000-0000-0000-0000-000000000016',
+        name: 'Vanaz Metro Girls Hostel & Security Post',
+        haven_type: 'hostel',
+        lat: 18.5101,
+        lng: 73.8029,
+        corridor: 'Kothrud',
+        open_24x7: true,
+        phone: '+91-2025467788',
+        verified: true,
+      },
     ],
     hazard_reports: [
       {
@@ -562,6 +613,58 @@ function createSeedStore(): LocalDemoStore {
         expires_at: isoOffsetFromNow(48),
         created_at: isoOffsetFromNow(-0.3),
       },
+      {
+        id: '20000000-0000-0000-0000-000000000017',
+        reporter_id: '11111111-1111-1111-1111-111111111111',
+        corridor: 'Shivajinagar / COEP',
+        lat: 18.5318,
+        lng: 73.8532,
+        category: 'transit',
+        severity: 1,
+        description: 'POSITIVE: Lit PMPML & Metro feeder shuttle bay with uniformed marshals until 11:30 PM.',
+        verified_count: 8,
+        expires_at: isoOffsetFromNow(48),
+        created_at: isoOffsetFromNow(-0.2),
+      },
+      {
+        id: '20000000-0000-0000-0000-000000000018',
+        reporter_id: '55555555-5555-5555-5555-555555555555',
+        corridor: 'Viman Nagar',
+        lat: 18.5632,
+        lng: 73.9154,
+        category: 'lighting',
+        severity: 4,
+        description: 'NEGATIVE: Dark shortcut behind Phoenix back road near parking exit — use main Nagar Rd.',
+        verified_count: 6,
+        expires_at: isoOffsetFromNow(36),
+        created_at: isoOffsetFromNow(-0.2),
+      },
+      {
+        id: '20000000-0000-0000-0000-000000000019',
+        reporter_id: '22222222-2222-2222-2222-222222222222',
+        corridor: 'FC Road / Deccan',
+        lat: 18.5179,
+        lng: 73.8398,
+        category: 'footpath',
+        severity: 3,
+        description: 'NEGATIVE: Uneven tree-root footpath tiles near BMCC road corner; walk inside lane.',
+        verified_count: 4,
+        expires_at: isoOffsetFromNow(24),
+        created_at: isoOffsetFromNow(-0.15),
+      },
+      {
+        id: '20000000-0000-0000-0000-000000000020',
+        reporter_id: '88888888-8888-8888-8888-888888888888',
+        corridor: 'Kothrud',
+        lat: 18.5142,
+        lng: 73.8138,
+        category: 'crowd',
+        severity: 1,
+        description: 'POSITIVE: Active student eateries & bright streetlamps outside MIT-WPU main chowk.',
+        verified_count: 9,
+        expires_at: isoOffsetFromNow(48),
+        created_at: isoOffsetFromNow(-0.1),
+      },
     ],
     posts: [
       {
@@ -693,6 +796,8 @@ function createSeedStore(): LocalDemoStore {
         destination_label: 'Shivajinagar Metro Station',
         corridor: 'Shivajinagar / COEP',
         departure_time: '8:15 PM Today',
+        pod_type: 'walking',
+        meeting_point: 'COEP Main Gate Security Booth (Under LED Mast)',
         max_members: 4,
         member_ids: ['22222222-2222-2222-2222-222222222222'],
         status: 'open',
@@ -705,7 +810,9 @@ function createSeedStore(): LocalDemoStore {
         destination_label: 'Deccan Bus Terminal',
         corridor: 'FC Road / Deccan',
         departure_time: '8:45 PM Today',
-        max_members: 3,
+        pod_type: 'four_wheeler',
+        meeting_point: 'Goodluck Chowk Lit Cafe Frontage (Shared Verified Cab)',
+        max_members: 4,
         member_ids: [
           '11111111-1111-1111-1111-111111111111',
           '22222222-2222-2222-2222-222222222222',
@@ -720,7 +827,9 @@ function createSeedStore(): LocalDemoStore {
         destination_label: 'Wakad Bridge Shuttle Stop',
         corridor: 'Hinjewadi IT Park',
         departure_time: '9:30 PM Today',
-        max_members: 4,
+        pod_type: 'two_wheeler',
+        meeting_point: 'Phase 1 Gate 2 Guard Cabin (Pillion Helmet Available)',
+        max_members: 2,
         member_ids: ['66666666-6666-6666-6666-666666666666'],
         status: 'open',
         created_at: isoOffsetFromNow(-2),
@@ -732,6 +841,8 @@ function createSeedStore(): LocalDemoStore {
         destination_label: 'Viman Nagar Dutta Mandir Chowk',
         corridor: 'Viman Nagar',
         departure_time: '8:30 PM Today',
+        pod_type: 'walking',
+        meeting_point: 'Symbiosis Gate 1 Security Desk',
         max_members: 4,
         member_ids: [
           '55555555-5555-5555-5555-555555555555',
@@ -747,6 +858,8 @@ function createSeedStore(): LocalDemoStore {
         destination_label: 'Vanaz Metro Station',
         corridor: 'Kothrud',
         departure_time: '7:50 PM Today',
+        pod_type: 'four_wheeler',
+        meeting_point: 'MIT-WPU Gate 1 Security Bay (Women Carpool)',
         max_members: 3,
         member_ids: [
           '88888888-8888-8888-8888-888888888888',
@@ -763,10 +876,128 @@ function createSeedStore(): LocalDemoStore {
         destination_label: 'Savitri Girls Hostel',
         corridor: 'FC Road / Deccan',
         departure_time: '9:15 PM Today',
-        max_members: 4,
+        pod_type: 'two_wheeler',
+        meeting_point: 'FC Main Gate Guard Post (Scooty Tandem / Buddy Ride)',
+        max_members: 2,
         member_ids: ['11111111-1111-1111-1111-111111111111'],
         status: 'open',
         created_at: isoOffsetFromNow(-0.5),
+      },
+      {
+        id: '40000000-0000-0000-0000-000000000007',
+        creator_id: '88888888-8888-8888-8888-888888888888',
+        origin_label: 'Karve Statue Bus Stop',
+        destination_label: 'Paud Road Hostel Lane',
+        corridor: 'Kothrud',
+        departure_time: '8:40 PM Today',
+        pod_type: 'walking',
+        meeting_point: 'Wellness Forever 24/7 Pharmacy Entrance',
+        max_members: 4,
+        member_ids: ['88888888-8888-8888-8888-888888888888'],
+        status: 'open',
+        created_at: isoOffsetFromNow(-0.3),
+      },
+    ],
+    pod_locations: [
+      {
+        id: '60000000-0000-0000-0000-000000000001',
+        pod_id: '40000000-0000-0000-0000-000000000002',
+        user_id: '11111111-1111-1111-1111-111111111111',
+        lat: 18.5215,
+        lng: 73.8414,
+        status_note: 'At Goodluck Chowk cafe frontage — cab booked (MH-12)',
+        is_live: true,
+        updated_at: isoOffsetFromNow(-0.02),
+      },
+      {
+        id: '60000000-0000-0000-0000-000000000002',
+        pod_id: '40000000-0000-0000-0000-000000000002',
+        user_id: '22222222-2222-2222-2222-222222222222',
+        lat: 18.5194,
+        lng: 73.8409,
+        status_note: 'Walking 2 mins north from FC Lane 4 toward Goodluck Chowk',
+        is_live: true,
+        updated_at: isoOffsetFromNow(-0.01),
+      },
+      {
+        id: '60000000-0000-0000-0000-000000000003',
+        pod_id: '40000000-0000-0000-0000-000000000001',
+        user_id: '22222222-2222-2222-2222-222222222222',
+        lat: 18.5293,
+        lng: 73.8565,
+        status_note: 'Waiting by COEP Main Gate security booth',
+        is_live: true,
+        updated_at: isoOffsetFromNow(-0.02),
+      },
+      {
+        id: '60000000-0000-0000-0000-000000000004',
+        pod_id: '40000000-0000-0000-0000-000000000004',
+        user_id: '55555555-5555-5555-5555-555555555555',
+        lat: 18.5664,
+        lng: 73.9082,
+        status_note: 'At Symbiosis Gate 1 — bright streetlamps',
+        is_live: true,
+        updated_at: isoOffsetFromNow(-0.03),
+      },
+      {
+        id: '60000000-0000-0000-0000-000000000005',
+        pod_id: '40000000-0000-0000-0000-000000000004',
+        user_id: '11111111-1111-1111-1111-111111111111',
+        lat: 18.5671,
+        lng: 73.9110,
+        status_note: 'En route from Viman Nagar library (3 mins away)',
+        is_live: true,
+        updated_at: isoOffsetFromNow(-0.01),
+      },
+    ],
+    post_replies: [
+      {
+        id: '70000000-0000-0000-0000-000000000001',
+        post_id: '30000000-0000-0000-0000-000000000004',
+        author_id: '88888888-8888-8888-8888-888888888888',
+        is_anonymous: false,
+        content: 'Wellness Forever near Kothrud Stand stays open 24x7 and is tagged as a verified Safe Haven on the map! Noble Medical near MIT gate stays open till 12:30 AM too.',
+        created_at: isoOffsetFromNow(-2.5),
+      },
+      {
+        id: '70000000-0000-0000-0000-000000000002',
+        post_id: '30000000-0000-0000-0000-000000000004',
+        author_id: '22222222-2222-2222-2222-222222222222',
+        is_anonymous: false,
+        content: 'Confirming Wellness Forever — well-lit storefront and staff are super helpful if you need to wait inside for a cab.',
+        created_at: isoOffsetFromNow(-2.1),
+      },
+      {
+        id: '70000000-0000-0000-0000-000000000003',
+        post_id: '30000000-0000-0000-0000-000000000003',
+        author_id: '88888888-8888-8888-8888-888888888888',
+        is_anonymous: false,
+        content: 'Two students from MIT-WPU DSA circle are meeting at 4 PM at Karve Nagar Study Lounge — join us and we have an 8:40 PM walking pod back.',
+        created_at: isoOffsetFromNow(-3.2),
+      },
+      {
+        id: '70000000-0000-0000-0000-000000000004',
+        post_id: '30000000-0000-0000-0000-000000000001',
+        author_id: '22222222-2222-2222-2222-222222222222',
+        is_anonymous: false,
+        content: 'Thanks Ananya! Just pinned the Boat Club dark stretch on Safety Map and switched to the 8:15 PM COEP Main Gate walking pod.',
+        created_at: isoOffsetFromNow(-5.2),
+      },
+      {
+        id: '70000000-0000-0000-0000-000000000005',
+        post_id: '30000000-0000-0000-0000-000000000002',
+        author_id: '11111111-1111-1111-1111-111111111111',
+        is_anonymous: false,
+        content: 'Sending strength! My first month in Pune felt the exact same way — feel free to ping RAAHI-01 anytime for FC Road coffee or evening walk company.',
+        created_at: isoOffsetFromNow(-4.3),
+      },
+      {
+        id: '70000000-0000-0000-0000-000000000006',
+        post_id: '30000000-0000-0000-0000-000000000010',
+        author_id: '55555555-5555-5555-5555-555555555555',
+        is_anonymous: false,
+        content: 'Smart move stepping into Apollo 24x7! Glad you are safe — let us know if you want a peer vouch for Tier-2 Pods access.',
+        created_at: isoOffsetFromNow(-0.4),
       },
     ],
     sos_alerts: [],
@@ -902,9 +1133,11 @@ function readLocalStore(): LocalDemoStore {
       peer_vouches: Array.isArray(parsed.peer_vouches) ? parsed.peer_vouches : seed.peer_vouches,
       posts: Array.isArray(parsed.posts) ? parsed.posts : seed.posts,
       post_supports: Array.isArray(parsed.post_supports) ? parsed.post_supports : seed.post_supports,
+      post_replies: Array.isArray(parsed.post_replies) ? parsed.post_replies : seed.post_replies,
       hazard_reports: Array.isArray(parsed.hazard_reports) ? parsed.hazard_reports : seed.hazard_reports,
       safe_havens: Array.isArray(parsed.safe_havens) ? parsed.safe_havens : seed.safe_havens,
       commute_pods: Array.isArray(parsed.commute_pods) ? parsed.commute_pods : seed.commute_pods,
+      pod_locations: Array.isArray(parsed.pod_locations) ? parsed.pod_locations : seed.pod_locations,
       sos_alerts: Array.isArray(parsed.sos_alerts) ? parsed.sos_alerts : seed.sos_alerts,
       sos_responders: Array.isArray(parsed.sos_responders) ? parsed.sos_responders : seed.sos_responders,
       civic_tickets: Array.isArray(parsed.civic_tickets) ? parsed.civic_tickets : seed.civic_tickets,
@@ -960,9 +1193,11 @@ export function resetLocalDemoStore(): void {
     'peer_vouches',
     'posts',
     'post_supports',
+    'post_replies',
     'hazard_reports',
     'safe_havens',
     'commute_pods',
+    'pod_locations',
     'sos_alerts',
     'sos_responders',
     'civic_tickets',
@@ -1706,6 +1941,63 @@ export async function upvotePost(postId: string, userId?: string): Promise<Post>
   return cloneData(updated);
 }
 
+export async function getPostReplies(postId?: string): Promise<PostReply[]> {
+  const client = getSupabaseClient();
+  if (client) {
+    let query = client.from('post_replies').select('*').order('created_at', { ascending: true });
+    if (postId) {
+      query = query.eq('post_id', postId);
+    }
+    const { data, error } = await query;
+    if (error && !isMissingSchemaError(error)) throw error;
+    if (!error) return (data ?? []) as PostReply[];
+  }
+
+  let replies = readLocalStore().post_replies;
+  if (postId) {
+    replies = replies.filter((r) => r.post_id === postId);
+  }
+  return cloneData(
+    [...replies].sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at))
+  );
+}
+
+export async function createPostReply(input: CreatePostReplyInput): Promise<PostReply> {
+  const content = input.content.trim();
+  if (!content) {
+    throw new Error('Reply cannot be empty.');
+  }
+
+  const client = getSupabaseClient();
+  if (client) {
+    const { data, error } = await client
+      .from('post_replies')
+      .insert({
+        post_id: input.post_id,
+        author_id: input.author_id,
+        is_anonymous: Boolean(input.is_anonymous),
+        content,
+      })
+      .select('*')
+      .single();
+    if (error && !isMissingSchemaError(error)) throw error;
+    if (!error) return data as PostReply;
+  }
+
+  const store = readLocalStore();
+  const reply: PostReply = {
+    id: generateUuid(),
+    post_id: input.post_id,
+    author_id: input.author_id,
+    is_anonymous: Boolean(input.is_anonymous),
+    content,
+    created_at: new Date().toISOString(),
+  };
+  store.post_replies.push(reply);
+  writeLocalStore(store, ['post_replies']);
+  return cloneData(reply);
+}
+
 export async function getHazardReports(options?: {
   includeExpired?: boolean;
   corridor?: string;
@@ -1827,6 +2119,26 @@ export async function getSafeHavens(corridor?: string): Promise<SafeHaven[]> {
   return cloneData(havens);
 }
 
+function normalizePod(raw: Partial<CommutePod> & { id: string }): CommutePod {
+  const validTypes = new Set<PodType>(['walking', 'two_wheeler', 'four_wheeler']);
+  const podType: PodType =
+    raw.pod_type && validTypes.has(raw.pod_type) ? raw.pod_type : 'walking';
+  return {
+    id: raw.id,
+    creator_id: raw.creator_id ?? '',
+    origin_label: raw.origin_label ?? '',
+    destination_label: raw.destination_label ?? '',
+    corridor: raw.corridor ?? 'Shivajinagar / COEP',
+    departure_time: raw.departure_time ?? 'Tonight',
+    pod_type: podType,
+    meeting_point: raw.meeting_point ?? null,
+    max_members: raw.max_members ?? 4,
+    member_ids: Array.isArray(raw.member_ids) ? raw.member_ids : [],
+    status: raw.status ?? 'open',
+    created_at: raw.created_at ?? new Date().toISOString(),
+  };
+}
+
 export async function getCommutePods(corridor?: string): Promise<CommutePod[]> {
   const client = getSupabaseClient();
   if (client) {
@@ -1839,7 +2151,7 @@ export async function getCommutePods(corridor?: string): Promise<CommutePod[]> {
     }
     const { data, error } = await query;
     if (error) throw error;
-    return (data ?? []) as CommutePod[];
+    return ((data ?? []) as CommutePod[]).map(normalizePod);
   }
 
   let pods = readLocalStore().commute_pods;
@@ -1847,12 +2159,17 @@ export async function getCommutePods(corridor?: string): Promise<CommutePod[]> {
     pods = pods.filter((p) => p.corridor === corridor);
   }
   return cloneData(
-    [...pods].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
+    [...pods]
+      .map(normalizePod)
+      .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
   );
 }
 
 export async function createCommutePod(input: CreateCommutePodInput): Promise<CommutePod> {
   const maxMembers = Math.max(2, Math.min(8, input.max_members ?? 4));
+  const podType: PodType = input.pod_type ?? 'walking';
+  const meetingPoint = input.meeting_point?.trim() || null;
+
   const client = getSupabaseClient();
   if (client) {
     const { data, error } = await client
@@ -1863,6 +2180,8 @@ export async function createCommutePod(input: CreateCommutePodInput): Promise<Co
         destination_label: input.destination_label,
         corridor: input.corridor,
         departure_time: input.departure_time,
+        pod_type: podType,
+        meeting_point: meetingPoint,
         max_members: maxMembers,
         member_ids: [input.creator_id],
         status: 'open',
@@ -1870,7 +2189,7 @@ export async function createCommutePod(input: CreateCommutePodInput): Promise<Co
       .select('*')
       .single();
     if (error) throw error;
-    return data as CommutePod;
+    return normalizePod(data as CommutePod);
   }
 
   const store = readLocalStore();
@@ -1881,6 +2200,8 @@ export async function createCommutePod(input: CreateCommutePodInput): Promise<Co
     destination_label: input.destination_label,
     corridor: input.corridor,
     departure_time: input.departure_time,
+    pod_type: podType,
+    meeting_point: meetingPoint,
     max_members: maxMembers,
     member_ids: [input.creator_id],
     status: 'open',
@@ -1938,6 +2259,96 @@ export async function joinCommutePod(podId: string, userId: string): Promise<Com
   return cloneData(updated);
 }
 
+export async function getPodLocations(podId?: string): Promise<PodLocation[]> {
+  const client = getSupabaseClient();
+  if (client) {
+    let query = client.from('pod_locations').select('*').order('updated_at', { ascending: false });
+    if (podId) {
+      query = query.eq('pod_id', podId);
+    }
+    const { data, error } = await query;
+    if (error && !isMissingSchemaError(error)) throw error;
+    if (!error) return (data ?? []) as PodLocation[];
+  }
+
+  let locs = readLocalStore().pod_locations;
+  if (podId) {
+    locs = locs.filter((l) => l.pod_id === podId);
+  }
+  return cloneData(
+    [...locs].sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at))
+  );
+}
+
+export async function upsertPodLocation(input: UpsertPodLocationInput): Promise<PodLocation> {
+  const nowIso = new Date().toISOString();
+  const statusNote = input.status_note?.trim() || 'Confirmed & sharing live location';
+  const isLive = input.is_live ?? true;
+
+  const client = getSupabaseClient();
+  if (client) {
+    const { data, error } = await client
+      .from('pod_locations')
+      .upsert(
+        {
+          pod_id: input.pod_id,
+          user_id: input.user_id,
+          lat: input.lat,
+          lng: input.lng,
+          status_note: statusNote,
+          is_live: isLive,
+          updated_at: nowIso,
+        },
+        { onConflict: 'pod_id,user_id' }
+      )
+      .select('*')
+      .single();
+    if (error && !isMissingSchemaError(error)) throw error;
+    if (!error) return data as PodLocation;
+  }
+
+  const store = readLocalStore();
+  const idx = store.pod_locations.findIndex(
+    (l) => l.pod_id === input.pod_id && l.user_id === input.user_id
+  );
+  const record: PodLocation = {
+    id: idx >= 0 ? store.pod_locations[idx].id : generateUuid(),
+    pod_id: input.pod_id,
+    user_id: input.user_id,
+    lat: input.lat,
+    lng: input.lng,
+    status_note: statusNote,
+    is_live: isLive,
+    updated_at: nowIso,
+  };
+  if (idx >= 0) {
+    store.pod_locations[idx] = record;
+  } else {
+    store.pod_locations.push(record);
+  }
+  writeLocalStore(store, ['pod_locations']);
+  return cloneData(record);
+}
+
+export async function removePodLocation(podId: string, userId: string): Promise<void> {
+  const client = getSupabaseClient();
+  if (client) {
+    const { error } = await client
+      .from('pod_locations')
+      .delete()
+      .eq('pod_id', podId)
+      .eq('user_id', userId);
+    if (error && !isMissingSchemaError(error)) throw error;
+    if (!error) return;
+  }
+
+  const store = readLocalStore();
+  store.pod_locations = store.pod_locations.filter(
+    (l) => !(l.pod_id === podId && l.user_id === userId)
+  );
+  writeLocalStore(store, ['pod_locations']);
+}
+
 export async function leaveCommutePod(podId: string, userId: string): Promise<CommutePod> {
   const client = getSupabaseClient();
   if (client) {
@@ -1955,7 +2366,8 @@ export async function leaveCommutePod(podId: string, userId: string): Promise<Co
       .select('*')
       .single();
     if (updateError) throw updateError;
-    return updated as CommutePod;
+    await removePodLocation(podId, userId).catch(() => {});
+    return normalizePod(updated as CommutePod);
   }
 
   const store = readLocalStore();
@@ -1969,8 +2381,11 @@ export async function leaveCommutePod(podId: string, userId: string): Promise<Co
     member_ids: pod.member_ids.filter((id) => id !== userId),
   };
   store.commute_pods[idx] = updated;
-  writeLocalStore(store, ['commute_pods']);
-  return cloneData(updated);
+  store.pod_locations = store.pod_locations.filter(
+    (l) => !(l.pod_id === podId && l.user_id === userId)
+  );
+  writeLocalStore(store, ['commute_pods', 'pod_locations']);
+  return cloneData(normalizePod(updated));
 }
 
 export async function getSosAlerts(options?: {
@@ -2317,7 +2732,9 @@ export const raahiDb = {
   promoteToModerator,
   getPosts,
   getPostSupports,
+  getPostReplies,
   createPost,
+  createPostReply,
   upvotePost,
   getHazardReports,
   createHazardReport,
@@ -2326,6 +2743,9 @@ export const raahiDb = {
   createCommutePod,
   joinCommutePod,
   leaveCommutePod,
+  getPodLocations,
+  upsertPodLocation,
+  removePodLocation,
   getSosAlerts,
   createSosAlert,
   updateSosAlert,

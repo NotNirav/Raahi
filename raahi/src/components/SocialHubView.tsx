@@ -9,10 +9,14 @@ import {
   Check,
   EyeOff,
   Fingerprint,
+  MessageSquare,
+  Search,
+  Send,
   ShieldAlert,
   UserCheck,
   X,
 } from 'lucide-react';
+import PeopleSearchModal from '@/components/PeopleSearchModal';
 import TrustBadge from '@/components/TrustBadge';
 import VoiceInputButton from '@/components/VoiceInputButton';
 import { usePersona } from '@/context/PersonaContext';
@@ -24,6 +28,7 @@ import {
   type ModeratePostResponse,
   type Post,
   type PostCategory,
+  type PostReply,
   type Profile,
 } from '@/types/raahi';
 
@@ -62,6 +67,7 @@ export default function SocialHubView() {
     t,
   } = usePersona();
   const [posts, setPosts] = useState<Post[]>([]);
+  const [replies, setReplies] = useState<PostReply[]>([]);
   const [tab, setTab] = useState<CategoryTab>('all');
   const [corridorFilter, setCorridorFilter] = useState<string>('all');
 
@@ -74,13 +80,28 @@ export default function SocialHubView() {
   const [modActionId, setModActionId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  // Reply thread state
+  const [openReplies, setOpenReplies] = useState<Record<string, boolean>>({});
+  const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
+  const [replyAnonymous, setReplyAnonymous] = useState<Record<string, boolean>>({});
+  const [replyBusyId, setReplyBusyId] = useState<string | null>(null);
+  const [replyError, setReplyError] = useState<Record<string, string | null>>({});
+
+  // People Search modal state
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchInitialQuery, setSearchInitialQuery] = useState('');
+
   const loadPosts = useCallback(async () => {
     try {
-      const data = await raahiDb.getPosts({
-        category: tab,
-        corridor: corridorFilter === 'all' ? undefined : corridorFilter,
-      });
+      const [data, allReplies] = await Promise.all([
+        raahiDb.getPosts({
+          category: tab,
+          corridor: corridorFilter === 'all' ? undefined : corridorFilter,
+        }),
+        raahiDb.getPostReplies(),
+      ]);
       setPosts(data);
+      setReplies(allReplies);
     } catch {
       // keep previous list on transient failures
     }
@@ -88,12 +109,12 @@ export default function SocialHubView() {
 
   useEffect(() => {
     const kick = window.setTimeout(() => void loadPosts(), 0);
-    const off = subscribeTable('posts', () => {
-      void loadPosts();
-    });
+    const offPosts = subscribeTable('posts', () => void loadPosts());
+    const offReplies = subscribeTable('post_replies', () => void loadPosts());
     return () => {
       window.clearTimeout(kick);
-      off();
+      offPosts();
+      offReplies();
     };
   }, [loadPosts]);
 
@@ -101,7 +122,7 @@ export default function SocialHubView() {
   const composeCorridor = corridorOverride ?? homeCorridor ?? PUNE_CORRIDORS[0].name;
 
   const isTier3Moderator = Boolean(
-    activePersona && (activePersona.trust_tier >= 3 || activePersona.role === 'admin')
+    activePersona && activePersona.role !== 'admin' && activePersona.trust_tier >= 3
   );
 
   const pendingApplicants = useMemo(
@@ -114,6 +135,7 @@ export default function SocialHubView() {
       personas
         .filter(
           (p) =>
+            p.role !== 'admin' &&
             p.trust_tier === 2 &&
             p.aadhaar_verified === true &&
             p.verification_status === 'approved'
@@ -122,8 +144,17 @@ export default function SocialHubView() {
     [personas]
   );
 
-  const authorOf = (post: Post): Profile | undefined =>
-    personas.find((p) => p.id === post.author_id);
+  const authorOf = (authorId: string | null): Profile | undefined =>
+    personas.find((p) => p.id === authorId);
+
+  const repliesByPost = useMemo(() => {
+    const map: Record<string, PostReply[]> = {};
+    for (const r of replies) {
+      if (!map[r.post_id]) map[r.post_id] = [];
+      map[r.post_id].push(r);
+    }
+    return map;
+  }, [replies]);
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -155,6 +186,42 @@ export default function SocialHubView() {
       setError('Could not publish right now. Please try again.');
     } finally {
       setBusy(false);
+    }
+  };
+
+  const submitReply = async (event: React.FormEvent, postId: string) => {
+    event.preventDefault();
+    const draft = (replyDrafts[postId] ?? '').trim();
+    if (!draft || !activePersona || replyBusyId === postId) return;
+    setReplyBusyId(postId);
+    setReplyError((prev) => ({ ...prev, [postId]: null }));
+    try {
+      const res = await fetch('/api/ai/moderate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ content: draft }),
+      });
+      const verdict = (await res.json()) as ModeratePostResponse;
+      if (!verdict.allowed) {
+        setReplyError((prev) => ({
+          ...prev,
+          [postId]: `${t('hub.moderationBlocked')}${verdict.reason ? `: ${verdict.reason}` : ''}`,
+        }));
+        return;
+      }
+      await raahiDb.createPostReply({
+        post_id: postId,
+        author_id: activePersona.id,
+        is_anonymous: Boolean(replyAnonymous[postId]),
+        content: verdict.sanitized?.trim() || draft,
+      });
+      setReplyDrafts((prev) => ({ ...prev, [postId]: '' }));
+      setOpenReplies((prev) => ({ ...prev, [postId]: true }));
+      await loadPosts();
+    } catch {
+      setReplyError((prev) => ({ ...prev, [postId]: 'Could not send reply.' }));
+    } finally {
+      setReplyBusyId(null);
     }
   };
 
@@ -196,6 +263,11 @@ export default function SocialHubView() {
     }
   };
 
+  const openMemberProfile = (code: string) => {
+    setSearchInitialQuery(code);
+    setSearchOpen(true);
+  };
+
   return (
     <div className="space-y-5">
       {/* Top Sense-Inspired Bento Row */}
@@ -224,7 +296,15 @@ export default function SocialHubView() {
 
           <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
             {activePersona && <TrustBadge profile={activePersona} showVouchButton={false} />}
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => openMemberProfile('')}
+                className="inline-flex items-center gap-1 rounded-full bg-white/90 px-3.5 py-1.5 text-xs font-bold text-[#9D174D] shadow-2xs hover:bg-white transition-colors cursor-pointer"
+              >
+                <Search className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{t('header.searchPeople')}</span>
+              </button>
               <Link
                 href="/pods"
                 className="inline-flex items-center gap-1 rounded-full bg-white/85 px-3.5 py-1.5 text-xs font-bold text-[#1F1B24] shadow-2xs hover:bg-white transition-colors"
@@ -340,16 +420,13 @@ export default function SocialHubView() {
           </div>
 
           <div className="grid gap-4 lg:grid-cols-2">
-            {/* Pending Verification Queue */}
             <div className="rounded-2xl bg-white/70 border border-white p-4 space-y-2.5">
               <p className="text-xs font-bold text-[#1F1B24] flex items-center gap-1.5">
                 <UserCheck className="h-3.5 w-3.5 text-[#9D174D]" aria-hidden="true" />
                 Pending Moderator Approvals
               </p>
               {pendingApplicants.length === 0 ? (
-                <p className="text-xs text-[#6C6474]">
-                  No pending requests right now.
-                </p>
+                <p className="text-xs text-[#6C6474]">No pending requests right now.</p>
               ) : (
                 <ul className="space-y-2">
                   {pendingApplicants.map((applicant) => (
@@ -393,7 +470,6 @@ export default function SocialHubView() {
               )}
             </div>
 
-            {/* Promote Top Tier-2 Aadhaar-Verified Women -> Tier 3 */}
             <div className="rounded-2xl bg-white/70 border border-white p-4 space-y-2.5">
               <p className="text-xs font-bold text-[#1F1B24] flex items-center gap-1.5">
                 <Fingerprint className="h-3.5 w-3.5 text-[#059669]" aria-hidden="true" />
@@ -416,7 +492,7 @@ export default function SocialHubView() {
                           {candidate.display_name} ({getMemberCode(candidate)})
                         </p>
                         <p className="text-[11px] text-[#6C6474] truncate">
-                          {candidate.home_corridor} · {candidate.vouch_count} vouches · Aadhaar ✓
+                          {candidate.home_corridor} · {candidate.vouch_count} {t('trust.vouchesCount')} · Aadhaar ✓
                         </p>
                       </div>
                       <button
@@ -470,16 +546,20 @@ export default function SocialHubView() {
         </select>
       </div>
 
-      {/* Feed Cards */}
+      {/* Feed Cards + Q&A Replies */}
       {posts.length === 0 ? (
         <div className="sense-glass rounded-[24px] p-6 text-center text-sm font-medium text-[#6C6474]">
-          No posts match this filter yet. Try switching corridor or category.
+          {t('hub.emptyFeed')}
         </div>
       ) : (
         <ul className="grid gap-3.5 sm:grid-cols-2">
           {posts.map((post) => {
-            const author = authorOf(post);
+            const author = authorOf(post.author_id);
             const supported = hasSupportedPost(post.id);
+            const postReplies = repliesByPost[post.id] ?? [];
+            const repliesExpanded = Boolean(openReplies[post.id]);
+            const authorCode = !post.is_anonymous && author ? getMemberCode(author) : null;
+
             return (
               <li
                 key={post.id}
@@ -493,6 +573,16 @@ export default function SocialHubView() {
                         ? t('hub.anonymousAuthor')
                         : (author?.display_name ?? t('hub.anonymousAuthor'))}
                     </span>
+                    {authorCode && (
+                      <button
+                        type="button"
+                        onClick={() => openMemberProfile(authorCode)}
+                        className="rounded-full bg-[#9D174D]/10 px-2 py-0.5 font-mono text-[10px] font-bold text-[#9D174D] hover:bg-[#9D174D]/20 cursor-pointer"
+                        title="View public activity"
+                      >
+                        {authorCode}
+                      </button>
+                    )}
                     {!post.is_anonymous && author && <TrustBadge profile={author} compact />}
                     <span className="rounded-full bg-white/80 px-2.5 py-0.5 font-semibold text-[#9D174D]">
                       {post.corridor}
@@ -503,7 +593,8 @@ export default function SocialHubView() {
                     {post.content}
                   </p>
                 </div>
-                <div className="pt-1">
+
+                <div className="flex flex-wrap items-center gap-2 pt-1">
                   <button
                     type="button"
                     disabled={supported || supportingPostId === post.id}
@@ -516,14 +607,114 @@ export default function SocialHubView() {
                     }`}
                   >
                     <ArrowBigUp className="h-4 w-4" aria-hidden="true" />
-                    {supported ? `Supported ✓ · ${post.upvotes}` : `${t('hub.upvote')} · ${post.upvotes}`}
+                    {supported ? `${t('hub.supported')} · ${post.upvotes}` : `${t('hub.upvote')} · ${post.upvotes}`}
+                  </button>
+
+                  <button
+                    type="button"
+                    data-testid="toggle-replies-btn"
+                    onClick={() =>
+                      setOpenReplies((prev) => ({ ...prev, [post.id]: !prev[post.id] }))
+                    }
+                    className="inline-flex items-center gap-1.5 rounded-full border border-white/90 bg-white/75 px-3.5 py-1.5 text-xs font-bold text-[#1F1B24] hover:bg-white transition-colors cursor-pointer"
+                  >
+                    <MessageSquare className="h-3.5 w-3.5 text-[#9D174D]" aria-hidden="true" />
+                    {t('hub.repliesLabel')} ({postReplies.length})
                   </button>
                 </div>
+
+                {repliesExpanded && (
+                  <div
+                    data-testid="post-replies-thread"
+                    className="mt-1 space-y-2.5 rounded-2xl bg-white/70 border border-white p-3.5"
+                  >
+                    {postReplies.length === 0 ? (
+                      <p className="text-[11px] text-[#6C6474]">{t('hub.noReplies')}</p>
+                    ) : (
+                      <ul className="space-y-2">
+                        {postReplies.map((reply) => {
+                          const rAuthor = authorOf(reply.author_id);
+                          const rCode = !reply.is_anonymous && rAuthor ? getMemberCode(rAuthor) : null;
+                          return (
+                            <li
+                              key={reply.id}
+                              data-testid="post-reply-item"
+                              className="rounded-xl bg-white/90 p-2.5 text-xs border border-[#1F1B24]/5 space-y-1"
+                            >
+                              <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                                <span className="font-bold text-[#1F1B24]">
+                                  {reply.is_anonymous
+                                    ? t('hub.anonymousAuthor')
+                                    : (rAuthor?.display_name ?? t('hub.anonymousAuthor'))}
+                                </span>
+                                {rCode && (
+                                  <button
+                                    type="button"
+                                    onClick={() => openMemberProfile(rCode)}
+                                    className="rounded-full bg-[#9D174D]/10 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#9D174D] cursor-pointer"
+                                  >
+                                    {rCode}
+                                  </button>
+                                )}
+                                <span className="ml-auto text-[#6C6474]">{timeAgo(reply.created_at)}</span>
+                              </div>
+                              <p className="text-[#2C2533] leading-relaxed">{reply.content}</p>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+
+                    <form onSubmit={(e) => void submitReply(e, post.id)} className="space-y-2 pt-1">
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="text"
+                          value={replyDrafts[post.id] ?? ''}
+                          onChange={(e) =>
+                            setReplyDrafts((prev) => ({ ...prev, [post.id]: e.target.value }))
+                          }
+                          placeholder={t('hub.replyPlaceholder')}
+                          className="flex-1 rounded-full border border-white bg-white px-3.5 py-1.5 text-xs text-[#1F1B24] placeholder:text-[#8E8696] outline-none focus:border-[#9D174D]"
+                        />
+                        <button
+                          type="submit"
+                          disabled={replyBusyId === post.id || !(replyDrafts[post.id] ?? '').trim()}
+                          className="inline-flex items-center gap-1 rounded-full bg-[#9D174D] px-3.5 py-1.5 text-xs font-bold text-white disabled:opacity-50 cursor-pointer"
+                        >
+                          <Send className="h-3 w-3" aria-hidden="true" />
+                          {t('hub.replySubmit')}
+                        </button>
+                      </div>
+                      <label className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] text-[#5C5563]">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(replyAnonymous[post.id])}
+                          onChange={(e) =>
+                            setReplyAnonymous((prev) => ({ ...prev, [post.id]: e.target.checked }))
+                          }
+                          className="accent-[#9D174D]"
+                        />
+                        {t('hub.anonymousToggle')}
+                      </label>
+                      {replyError[post.id] && (
+                        <p role="alert" className="text-[11px] font-semibold text-red-700">
+                          {replyError[post.id]}
+                        </p>
+                      )}
+                    </form>
+                  </div>
+                )}
               </li>
             );
           })}
         </ul>
       )}
+
+      <PeopleSearchModal
+        open={searchOpen}
+        onClose={() => setSearchOpen(false)}
+        initialQuery={searchInitialQuery}
+      />
     </div>
   );
 }

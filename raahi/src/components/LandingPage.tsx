@@ -56,9 +56,14 @@ export default function LandingPage() {
   }, [loginModalOpen]);
 
   const cloudConnected = isSupabaseConfigured();
+  const isAdmin = activePersona?.role === 'admin';
 
   const handlePrimaryHeroAction = () => {
     if (isAuthenticated && activePersona) {
+      if (isAdmin) {
+        router.push('/civic');
+        return;
+      }
       router.push(nextPath.startsWith('/') ? nextPath : '/hub');
       return;
     }
@@ -67,26 +72,24 @@ export default function LandingPage() {
 
   return (
     <div className="min-h-screen flex flex-col text-[#1F1B24]">
-      {/* Seniora-Inspired Trio Header */}
+      {/* Header */}
       <header className="sticky top-0 z-30 backdrop-blur-md bg-[#E7E6EB]/70 border-b border-white/50">
         <div className="mx-auto max-w-6xl px-5 sm:px-8 h-20 grid grid-cols-2 md:grid-cols-3 items-center gap-4">
-          {/* Left Navigation Links */}
           <nav aria-label="Landing sections" className="hidden md:flex items-center gap-7 text-[13px] font-medium text-[#4A4352]">
             <a href="#top" className="text-[#1F1B24] font-semibold hover:text-[#9D174D] transition-colors">
-              Home
+              {t('landing.navHome')}
             </a>
             <a href="#mission-workflow" className="hover:text-[#1F1B24] transition-colors">
-              Mission
+              {t('landing.navMission')}
             </a>
             <a href="#safety-pillars" className="hover:text-[#1F1B24] transition-colors">
-              Workflow
+              {t('landing.navWorkflow')}
             </a>
             <a href="#login-portal" className="hover:text-[#1F1B24] transition-colors">
-              Member ID
+              {t('landing.navMemberId')}
             </a>
           </nav>
 
-          {/* Centered Editorial Brand Wordmark */}
           <div className="flex md:justify-center items-center">
             <Link
               href="/"
@@ -94,17 +97,16 @@ export default function LandingPage() {
             >
               <span className="sense-orb h-6 w-6 rounded-full shrink-0" aria-hidden="true" />
               <span className="font-editorial text-[28px] sm:text-[32px] font-bold tracking-[-0.03em] leading-none text-[#1F1B24]">
-                raahi
+                {t('app.name').toLowerCase()}
               </span>
             </Link>
           </div>
 
-          {/* Right Utility & Login Pair */}
-          <div className="flex items-center justify-end gap-2.5 sm:gap-3">
+          <div className="flex items-center justify-end gap-2 sm:gap-3">
             <div
               role="group"
               aria-label={t('header.languageLabel')}
-              className="hidden sm:inline-flex items-center rounded-full border border-white/85 bg-white/55 p-0.5"
+              className="inline-flex items-center rounded-full border border-white/85 bg-white/55 p-0.5"
             >
               {LANG_OPTIONS.map((opt) => (
                 <button
@@ -128,45 +130,50 @@ export default function LandingPage() {
               onClick={() => setManualModalOpen(true)}
               className="text-[13px] font-semibold text-[#1F1B24] hover:text-[#9D174D] transition-colors px-2 py-1.5 cursor-pointer"
             >
-              {isAuthenticated ? 'Switch ID' : 'Login'}
+              {isAuthenticated ? t('landing.switchIdBtn') : t('landing.loginBtn')}
             </button>
 
             <button
               type="button"
               onClick={handlePrimaryHeroAction}
-              className="inline-flex items-center gap-1.5 rounded-full bg-white px-5 py-2.5 text-[13px] font-bold text-[#1F1B24] shadow-sm border border-white hover:bg-[#1F1B24] hover:text-white transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 sm:px-5 py-2.5 text-[13px] font-bold text-[#1F1B24] shadow-sm border border-white hover:bg-[#1F1B24] hover:text-white transition-colors cursor-pointer"
             >
-              <span>{isAuthenticated ? 'Open Hub' : 'Enter ID'}</span>
+              <span>
+                {isAuthenticated
+                  ? isAdmin
+                    ? t('landing.openCivicBtn')
+                    : t('landing.openHubBtn')
+                  : t('landing.enterIdBtn')}
+              </span>
             </button>
           </div>
         </div>
       </header>
 
-      {/* BAND 01 — Airy Asymmetric Hero + Signature Tall Arch Visual */}
+      {/* BAND 01 — Hero */}
       <section id="top" className="relative overflow-hidden pt-8 pb-16 sm:pt-12 sm:pb-24">
         <div className="mx-auto max-w-6xl px-5 sm:px-8">
           <div className="grid lg:grid-cols-12 items-center gap-12 lg:gap-8">
-            {/* Hero Editorial Copy */}
             <div className="lg:col-span-6 space-y-7">
               <div className="flex items-center gap-4">
                 <span className="h-[1.5px] w-14 bg-[#1F1B24]/75" aria-hidden="true" />
                 <p className="text-[13px] font-medium tracking-wide text-[#4A4352]">
-                  Pune, India · 5 Verified Corridors
+                  {t('landing.locationTag')}
                 </p>
               </div>
 
               <div className="space-y-4">
-                <h1 className="text-[2.75rem] sm:text-[3.6rem] lg:text-[4.15rem] font-semibold leading-[1.06] tracking-[-0.035em] text-[#1F1B24]">
-                  Women backing
+                <h1 className="text-[2.6rem] sm:text-[3.5rem] lg:text-[4.05rem] font-semibold leading-[1.08] tracking-[-0.035em] text-[#1F1B24]">
+                  {t('landing.heroLine1')}
                   <br />
-                  women, every
+                  {t('landing.heroLine2')}
                   <br />
                   <span className="text-white drop-shadow-[0_6px_22px_rgba(157,23,77,0.28)]">
-                    street.
+                    {t('landing.heroHighlight')}
                   </span>
                 </h1>
                 <p className="max-w-md text-[15px] sm:text-base leading-relaxed text-[#5C5563]">
-                  Trust-verified commute pods, live Pune street context, encrypted evidence storage, and Golden-Minute 2G SOS in one calm workspace.
+                  {t('landing.heroDesc')}
                 </p>
               </div>
 
@@ -178,8 +185,8 @@ export default function LandingPage() {
                 >
                   <span>
                     {isAuthenticated && activePersona
-                      ? `Continue as ${activePersona.display_name.split(' ')[0]}`
-                      : 'Login with Member ID'}
+                      ? `${t('landing.continueAs')} ${activePersona.display_name.split(' ')[0]}`
+                      : t('landing.loginWithId')}
                   </span>
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -192,7 +199,7 @@ export default function LandingPage() {
                     <Play className="h-4 w-4 fill-[#1F1B24] text-[#1F1B24] ml-0.5" aria-hidden="true" />
                   </span>
                   <span className="underline underline-offset-4 decoration-[#1F1B24]/50 group-hover:decoration-[#9D174D]">
-                    See the workflow
+                    {t('landing.seeWorkflow')}
                   </span>
                 </a>
               </div>
@@ -224,10 +231,9 @@ export default function LandingPage() {
               </div>
             </div>
 
-            {/* Right Tall Arch Visual Showcase (Seniora Architectural Arch Insight) */}
+            {/* Right Tall Arch Visual Showcase */}
             <div className="lg:col-span-6 flex justify-center lg:justify-end">
               <div className="relative w-full max-w-[430px] pt-4 pb-6 px-4 sm:px-0">
-                {/* Main Arched Glass Frame */}
                 <div
                   className="relative overflow-hidden rounded-t-[230px] rounded-b-[28px] border border-white/75 shadow-[0_28px_60px_-24px_rgba(64,34,54,0.28)] min-h-[430px] sm:min-h-[480px] flex flex-col justify-between px-7 pt-8 pb-16"
                   style={{
@@ -237,7 +243,6 @@ export default function LandingPage() {
                 >
                   <div className="sense-dots absolute inset-0 opacity-70" aria-hidden="true" />
 
-                  {/* Central Luminous Sense Orb + Pune Mesh */}
                   <div className="relative z-10 flex flex-col items-center text-center pt-10">
                     <div className="relative flex items-center justify-center">
                       <span
@@ -252,14 +257,13 @@ export default function LandingPage() {
                     </div>
 
                     <p className="mt-7 text-[11px] font-bold uppercase tracking-[0.2em] text-[#9D174D]">
-                      Live Pune Safety Network
+                      {t('landing.archEyebrow')}
                     </p>
                     <p className="mt-1.5 text-lg font-bold tracking-tight text-[#1F1B24]">
-                      5 Corridors · 12 Verified Havens
+                      {t('landing.archSub')}
                     </p>
                   </div>
 
-                  {/* Corridor Strip Anchored Cleanly Above Bottom Floating Card */}
                   <div className="relative z-10 flex flex-wrap justify-center gap-1.5 pt-6">
                     {PUNE_CORRIDORS.map((corridor) => (
                       <span
@@ -272,15 +276,14 @@ export default function LandingPage() {
                   </div>
                 </div>
 
-                {/* Overlapping Floating Cards Stepping Outside the Arch Edge */}
                 <div className="sense-glass-strong absolute top-14 -left-1 sm:-left-8 rounded-2xl px-4 py-3 max-w-[215px]">
                   <div className="flex items-center gap-2">
                     <span className="flex h-7 w-7 items-center justify-center rounded-full bg-emerald-100 text-[#059669]">
                       <MapPin className="h-4 w-4" aria-hidden="true" />
                     </span>
                     <div>
-                      <p className="text-xs font-extrabold text-[#1F1B24]">12 Safe Havens</p>
-                      <p className="text-[10px] text-[#6C6474]">24/7 Hostels &amp; Pharmacies</p>
+                      <p className="text-xs font-extrabold text-[#1F1B24]">{t('landing.floatHavenTitle')}</p>
+                      <p className="text-[10px] text-[#6C6474]">{t('landing.floatHavenSub')}</p>
                     </div>
                   </div>
                 </div>
@@ -291,8 +294,8 @@ export default function LandingPage() {
                       <Radio className="h-4 w-4" aria-hidden="true" />
                     </span>
                     <div>
-                      <p className="text-xs font-extrabold text-[#1F1B24]">Golden-Minute SOS</p>
-                      <p className="text-[10px] text-[#6C6474]">CAD Dispatch + 2G SMS Bridge</p>
+                      <p className="text-xs font-extrabold text-[#1F1B24]">{t('landing.floatSosTitle')}</p>
+                      <p className="text-[10px] text-[#6C6474]">{t('landing.floatSosSub')}</p>
                     </div>
                   </div>
                 </div>
@@ -302,27 +305,25 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* BAND 02 — Deep Obsidian Narrative Band + Staggered Ascending Capsule Arches */}
+      {/* BAND 02 — Narrative + Staggered Arches */}
       <section
         id="mission-workflow"
         className="bg-[#110E15] text-white py-16 sm:py-24 border-y border-white/10"
       >
         <div className="mx-auto max-w-6xl px-5 sm:px-8">
           <div className="grid lg:grid-cols-12 items-center gap-12">
-            {/* Left Narrative + Blush-Pearl Stat Pill */}
             <div className="lg:col-span-5 space-y-6">
               <div className="flex items-baseline gap-3">
                 <span className="text-2xl sm:text-3xl font-bold text-[#6C6474]">02 /</span>
                 <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">
-                  About Raahi
+                  {t('landing.aboutHeading')}
                 </h2>
               </div>
 
               <p className="text-sm sm:text-[15px] leading-relaxed text-[#C9C3D0]">
-                Built for Pune’s evening lab returns, PG lanes, and late IT shifts. Raahi pairs an everyday women’s solidarity hub with Tier-2 peer vouching so no impersonator enters a commute pod, an AES-GCM browser vault that expires automatically, and Zero-PII municipal triage.
+                {t('landing.aboutBody')}
               </p>
 
-              {/* Signature Blush-Pearl Pill Stat Capsule */}
               <div
                 className="inline-flex w-full sm:w-auto items-center justify-between gap-6 sm:gap-8 rounded-[38px] px-7 py-5 text-[#1F1B24] shadow-xl"
                 style={{
@@ -331,73 +332,69 @@ export default function LandingPage() {
                 }}
               >
                 <div>
-                  <p className="text-3xl sm:text-4xl font-extrabold tracking-tight">12</p>
-                  <p className="text-xs font-semibold text-[#5C5563]">24/7 Safe Havens</p>
+                  <p className="text-3xl sm:text-4xl font-extrabold tracking-tight">16</p>
+                  <p className="text-xs font-semibold text-[#5C5563]">{t('landing.statHavens')}</p>
                 </div>
                 <span className="h-12 w-px bg-[#1F1B24]/15" aria-hidden="true" />
                 <div>
                   <p className="text-3xl sm:text-4xl font-extrabold tracking-tight">5</p>
-                  <p className="text-xs font-semibold text-[#5C5563]">Pune Corridors</p>
+                  <p className="text-xs font-semibold text-[#5C5563]">{t('landing.statCorridors')}</p>
                 </div>
                 <span className="hidden sm:block h-12 w-px bg-[#1F1B24]/15" aria-hidden="true" />
                 <div className="hidden sm:block">
                   <p className="text-3xl sm:text-4xl font-extrabold tracking-tight">2G</p>
-                  <p className="text-xs font-semibold text-[#5C5563]">Offline SOS</p>
+                  <p className="text-xs font-semibold text-[#5C5563]">{t('landing.statSos')}</p>
                 </div>
               </div>
             </div>
 
-            {/* Right Three Staggered Ascending Vertical Arches */}
             <div
               id="safety-pillars"
               className="lg:col-span-7 flex flex-col sm:flex-row items-stretch sm:items-end justify-center lg:justify-end gap-4 sm:gap-5"
             >
-              {/* Arch 1 (Shortest) */}
               <div className="flex-1 sm:max-w-[178px] rounded-full bg-gradient-to-b from-[#3A2331] to-[#1F1723] border border-white/15 px-5 py-7 sm:h-[265px] flex flex-col justify-between items-center text-center">
                 <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#E06A5A]/20 text-[#F58F7C]">
                   <Users className="h-5 w-5" aria-hidden="true" />
                 </span>
                 <div className="space-y-1.5 py-2">
                   <p className="text-[11px] font-bold uppercase tracking-wider text-[#F58F7C]">
-                    Tier-2 Trust
+                    {t('landing.pillar1Eyebrow')}
                   </p>
-                  <h3 className="text-sm font-bold text-white">Commute Pods</h3>
+                  <h3 className="text-sm font-bold text-white">{t('landing.pillar1Title')}</h3>
                   <p className="text-xs leading-snug text-[#C9C3D0]">
-                    2 peer vouches unlock shared metro & hostel walks.
+                    {t('landing.pillar1Desc')}
                   </p>
                 </div>
                 <span className="text-[10px] font-mono text-white/55">01</span>
               </div>
 
-              {/* Arch 2 (Middle) */}
               <div className="flex-1 sm:max-w-[178px] rounded-full bg-gradient-to-b from-[#2A3330] to-[#171E1D] border border-white/15 px-5 py-8 sm:h-[315px] flex flex-col justify-between items-center text-center">
                 <span className="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-400/15 text-emerald-300">
                   <ShieldCheck className="h-5 w-5" aria-hidden="true" />
                 </span>
                 <div className="space-y-1.5 py-2">
                   <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-300">
-                    Context Map
+                    {t('landing.pillar2Eyebrow')}
                   </p>
-                  <h3 className="text-sm font-bold text-white">Expiring Pins & SOS</h3>
+                  <h3 className="text-sm font-bold text-white">{t('landing.pillar2Title')}</h3>
                   <p className="text-xs leading-snug text-[#C9C3D0]">
-                    No route is guaranteed safe — live conditions + CAD dispatch.
+                    {t('landing.pillar2Desc')}
                   </p>
                 </div>
                 <span className="text-[10px] font-mono text-white/55">02</span>
               </div>
 
-              {/* Arch 3 (Tallest) */}
               <div className="flex-1 sm:max-w-[178px] rounded-full bg-gradient-to-b from-[#44223B] to-[#1D1526] border border-white/20 px-5 py-9 sm:h-[365px] flex flex-col justify-between items-center text-center shadow-[0_20px_50px_-15px_rgba(157,23,77,0.4)]">
                 <span className="flex h-10 w-10 items-center justify-center rounded-full bg-white/15 text-[#F9C4D2]">
                   <Lock className="h-5 w-5" aria-hidden="true" />
                 </span>
                 <div className="space-y-1.5 py-2">
                   <p className="text-[11px] font-bold uppercase tracking-wider text-[#F9C4D2]">
-                    Zero-PII
+                    {t('landing.pillar3Eyebrow')}
                   </p>
-                  <h3 className="text-sm font-bold text-white">Vault & Civic Pulse</h3>
+                  <h3 className="text-sm font-bold text-white">{t('landing.pillar3Title')}</h3>
                   <p className="text-xs leading-snug text-[#C9C3D0]">
-                    AES-GCM encrypted local evidence + anonymized AI SLA tickets.
+                    {t('landing.pillar3Desc')}
                   </p>
                 </div>
                 <span className="flex items-center gap-1 text-[10px] font-mono text-white/55">
@@ -419,24 +416,24 @@ export default function LandingPage() {
                   03 /
                 </span>
                 <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#1F1B24]">
-                  Log in with your individual ID
+                  {t('landing.band3Title')}
                 </h2>
               </div>
               <p className="text-sm leading-relaxed text-[#5C5563]">
-                Every action in Raahi — peer vouching, joining a pod, reporting street lighting, or triggering Golden-Minute SOS — is tied to your individual member profile. Enter an existing ID code (such as <code className="rounded bg-white/80 px-1.5 py-0.5 text-xs font-bold text-[#9D174D]">RAAHI-01</code>) or generate a new Tier-1 ID to enter.
+                {t('landing.band3Desc')}
               </p>
               <ul className="space-y-2.5 pt-2 text-xs text-[#5C5563]">
                 <li className="flex items-start gap-2.5">
                   <span className="mt-1.5 h-2 w-2 rounded-full bg-[#9D174D] shrink-0" aria-hidden="true" />
-                  <span><strong className="text-[#1F1B24]">Tier 3 Local Moderators</strong> (<code className="font-mono font-semibold text-[#1F1B24]">RAAHI-01, 08</code>): Top Aadhaar-verified women who approve pending signups &amp; elevate Tier-2 peers.</span>
+                  <span>{t('landing.band3Tier3')}</span>
                 </li>
                 <li className="flex items-start gap-2.5">
                   <span className="mt-1.5 h-2 w-2 rounded-full bg-[#059669] shrink-0" aria-hidden="true" />
-                  <span><strong className="text-[#1F1B24]">Tier 2 Verifiers</strong> (<code className="font-mono font-semibold text-[#1F1B24]">RAAHI-02, 05, 06</code> or new Aadhaar signups): Instant Pods, SOS Bridge, and 1 vouch per candidate.</span>
+                  <span>{t('landing.band3Tier2')}</span>
                 </li>
                 <li className="flex items-start gap-2.5">
                   <span className="mt-1.5 h-2 w-2 rounded-full bg-[#D97706] shrink-0" aria-hidden="true" />
-                  <span><strong className="text-[#1F1B24]">Tier 1 Community &amp; Pending</strong> (<code className="font-mono font-semibold text-[#1F1B24]">RAAHI-03, 07</code> approved; <code className="font-mono font-semibold text-[#1F1B24]">RAAHI-09</code> awaits Moderator approval).</span>
+                  <span>{t('landing.band3Tier1')}</span>
                 </li>
               </ul>
             </div>
@@ -453,11 +450,11 @@ export default function LandingPage() {
         <div className="mx-auto max-w-6xl px-5 sm:px-8 py-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs text-[#6C6474]">
           <div className="flex items-center gap-2.5">
             <span className="sense-orb h-5 w-5 rounded-full shrink-0" aria-hidden="true" />
-            <span className="font-bold text-[#1F1B24]">Raahi</span>
+            <span className="font-bold text-[#1F1B24]">{t('app.name')}</span>
             <span>· {t('map.guardrailBanner')}</span>
           </div>
           <p className="text-[11px] font-medium text-[#5C5563]">
-            Zero-PII Privacy Guarantee · Personal posts &amp; vault files never train municipal tickets.
+            {t('landing.footerPrivacy')}
           </p>
         </div>
       </footer>
@@ -474,13 +471,13 @@ export default function LandingPage() {
             <div className="flex items-center justify-between px-5 pt-4 pb-2">
               <div>
                 <p className="text-[11px] font-bold uppercase tracking-wider text-[#9D174D]">
-                  Raahi Member Access
+                  {t('landing.modalEyebrow')}
                 </p>
                 <h2
                   id="raahi-login-modal-title"
                   className="text-lg font-extrabold text-[#1F1B24]"
                 >
-                  Enter Individual Member ID
+                  {t('landing.modalTitle')}
                 </h2>
               </div>
               <button

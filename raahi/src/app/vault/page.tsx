@@ -1,13 +1,14 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Lock, Mic, ShieldCheck, Square, Trash2, Unlock } from 'lucide-react';
+import { Lock, Mic, ShieldCheck, Sparkles, Square, Trash2, Unlock } from 'lucide-react';
 import { usePersona } from '@/context/PersonaContext';
 import {
   decryptVaultEntry,
   deleteVaultEntry,
   encryptVaultEntry,
   listVaultEntries,
+  seedDemoVaultEntries,
 } from '@/lib/cryptoVault';
 import {
   getCorridorCoords,
@@ -56,7 +57,11 @@ export default function VaultPage() {
   const refresh = useCallback(() => setEntries(listVaultEntries()), []);
 
   useEffect(() => {
-    const kick = window.setTimeout(refresh, 0);
+    const kick = window.setTimeout(() => {
+      void seedDemoVaultEntries()
+        .then((seeded) => setEntries(seeded))
+        .catch(() => refresh());
+    }, 0);
     const timer = window.setInterval(refresh, 30000);
     return () => {
       window.clearTimeout(kick);
@@ -175,6 +180,16 @@ export default function VaultPage() {
     refresh();
   };
 
+  const loadDemo = async () => {
+    try {
+      const seeded = await seedDemoVaultEntries({ force: true });
+      setEntries(seeded);
+      setStatus('Loaded 2 AES-GCM encrypted Pune demo vault records.');
+    } catch {
+      setStatus('Could not load demo vault records.');
+    }
+  };
+
   return (
     <div className="space-y-4">
       <header className="sense-glass sense-art-rose rounded-[28px] p-4 sm:p-6 space-y-1">
@@ -220,36 +235,48 @@ export default function VaultPage() {
         </fieldset>
 
         <label className="block space-y-1 text-xs font-semibold text-[#6C6474]">
-          Optional encrypted incident note (kept off-server)
+          {t('vault.noteLabel')}
           <input
             type="text"
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            placeholder="Brief street context, landmark, or vehicle note..."
+            placeholder={t('vault.notePlaceholder')}
             className="w-full rounded-2xl border border-white bg-white/80 px-3.5 py-2 text-sm font-normal text-[#1F1B24] placeholder:text-[#8E8696] outline-none focus:border-[#E06A5A]"
           />
         </label>
 
-        {recording ? (
+        <div className="flex flex-wrap items-center gap-2">
+          {recording ? (
+            <button
+              type="button"
+              onClick={stop}
+              className="inline-flex items-center gap-2 rounded-full bg-red-600 px-5 py-2.5 text-sm font-bold text-white shadow-sm cursor-pointer"
+            >
+              <Square className="h-4 w-4" aria-hidden="true" />
+              {t('vault.stopRecording')}
+            </button>
+          ) : (
+            <button
+              type="button"
+              disabled={!consent}
+              onClick={() => void start()}
+              className="inline-flex items-center gap-2 rounded-full bg-[#9D174D] px-5 py-2.5 text-sm font-bold text-white shadow-sm disabled:opacity-50 cursor-pointer"
+            >
+              <Mic className="h-4 w-4" aria-hidden="true" />
+              {t('vault.startRecording')}
+            </button>
+          )}
+
           <button
             type="button"
-            onClick={stop}
-            className="inline-flex items-center gap-2 rounded-full bg-red-600 px-5 py-2.5 text-sm font-bold text-white shadow-sm cursor-pointer"
+            onClick={() => void loadDemo()}
+            className="inline-flex items-center gap-1.5 rounded-full border border-white bg-white/80 px-4 py-2 text-xs font-bold text-[#1F1B24] hover:bg-white shadow-2xs cursor-pointer"
           >
-            <Square className="h-4 w-4" aria-hidden="true" />
-            {t('vault.stopRecording')}
+            <Sparkles className="h-3.5 w-3.5 text-[#9D174D]" aria-hidden="true" />
+            {t('vault.loadDemoBtn')}
           </button>
-        ) : (
-          <button
-            type="button"
-            disabled={!consent}
-            onClick={() => void start()}
-            className="inline-flex items-center gap-2 rounded-full bg-[#9D174D] px-5 py-2.5 text-sm font-bold text-white shadow-sm disabled:opacity-50 cursor-pointer"
-          >
-            <Mic className="h-4 w-4" aria-hidden="true" />
-            {t('vault.startRecording')}
-          </button>
-        )}
+        </div>
+
         {status && (
           <p role="status" className="text-xs font-semibold text-[#059669]">
             {status}
@@ -269,7 +296,7 @@ export default function VaultPage() {
               <div className="flex flex-wrap items-center gap-2 text-xs text-[#5C5563]">
                 <ShieldCheck className="h-4 w-4 text-[#059669]" aria-hidden="true" />
                 <span className="font-semibold text-[#1F1B24]">{new Date(entry.createdAt).toLocaleString()}</span>
-                <span>• {entry.sourceMode}</span>
+                <span>• {entry.corridor} • {entry.sourceMode}</span>
                 <span className="rounded-full bg-amber-50/90 px-2.5 py-0.5 font-bold text-amber-800">
                   {countdown(entry.expiresAt)}
                 </span>

@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Building2, ShieldCheck, Sparkles } from 'lucide-react';
+import Link from 'next/link';
+import { Building2, Lock, MapPin, ShieldCheck, Sparkles } from 'lucide-react';
 import { usePersona } from '@/context/PersonaContext';
 import { raahiDb, subscribeTable } from '@/lib/supabase';
 import type { TranslationKey } from '@/lib/i18n';
@@ -27,6 +28,13 @@ const SEVERITY_STYLE: Record<string, string> = {
   low: 'bg-emerald-100/90 text-emerald-800',
 };
 
+const STATUS_BADGE_STYLE: Record<CivicTicketStatus, string> = {
+  open: 'bg-red-50 text-red-700 border-red-200',
+  acknowledged: 'bg-amber-50 text-amber-800 border-amber-200',
+  in_progress: 'bg-sky-50 text-sky-800 border-sky-200',
+  resolved: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+};
+
 function median(values: number[]): number {
   if (values.length === 0) return 0;
   const sorted = [...values].sort((a, b) => a - b);
@@ -35,13 +43,15 @@ function median(values: number[]): number {
 }
 
 export default function CivicPage() {
-  const { t } = usePersona();
+  const { activePersona, t } = usePersona();
   const [tickets, setTickets] = useState<CivicTicket[]>([]);
   const [hazards, setHazards] = useState<HazardReport[]>([]);
   const [corridorFilter, setCorridorFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState<CivicTicketStatus | 'all'>('all');
   const [clustering, setClustering] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+
+  const isCivicAdmin = activePersona?.role === 'admin';
 
   const load = useCallback(async () => {
     try {
@@ -92,6 +102,7 @@ export default function CivicPage() {
   );
 
   const cluster = async () => {
+    if (!isCivicAdmin) return;
     setClustering(true);
     setMessage(null);
     try {
@@ -118,12 +129,18 @@ export default function CivicPage() {
   };
 
   const changeStatus = async (id: string, status: CivicTicketStatus) => {
+    if (!isCivicAdmin) return;
     try {
       await raahiDb.updateCivicTicketStatus(id, status);
       await load();
     } catch {
       setMessage('Could not update ticket status.');
     }
+  };
+
+  const statusLabel = (status: CivicTicketStatus): string => {
+    const match = STATUSES.find((s) => s.id === status);
+    return match ? t(match.key) : status;
   };
 
   const cards = [
@@ -154,6 +171,26 @@ export default function CivicPage() {
         {t('civic.zeroPiiBanner')}
       </div>
 
+      {!isCivicAdmin && (
+        <div
+          role="note"
+          data-testid="civic-readonly-banner"
+          className="sense-glass flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300/80 bg-amber-50/75 px-4 py-2.5 text-xs font-semibold text-amber-950"
+        >
+          <span className="flex items-center gap-2">
+            <Lock className="h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
+            {t('civic.adminOnlyNotice')}
+          </span>
+          <Link
+            href="/map"
+            className="inline-flex items-center gap-1.5 rounded-full bg-[#9D174D] px-3.5 py-1.5 text-xs font-bold text-white shadow-2xs hover:bg-[#831843]"
+          >
+            <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
+            {t('civic.reportStreetIssueBtn')}
+          </Link>
+        </div>
+      )}
+
       <section className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
         {cards.map((card) => (
           <div
@@ -168,22 +205,24 @@ export default function CivicPage() {
       </section>
 
       <div className="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          onClick={() => void cluster()}
-          disabled={clustering}
-          className="inline-flex items-center gap-2 rounded-full bg-[#9D174D] px-5 py-2 text-xs font-bold text-white shadow-sm hover:bg-[#831843] disabled:opacity-60 cursor-pointer"
-        >
-          <Sparkles className="h-4 w-4" aria-hidden="true" />
-          {clustering ? '…' : t('civic.clusterButton')}
-        </button>
+        {isCivicAdmin && (
+          <button
+            type="button"
+            onClick={() => void cluster()}
+            disabled={clustering}
+            className="inline-flex items-center gap-2 rounded-full bg-[#9D174D] px-5 py-2 text-xs font-bold text-white shadow-sm hover:bg-[#831843] disabled:opacity-60 cursor-pointer"
+          >
+            <Sparkles className="h-4 w-4" aria-hidden="true" />
+            {clustering ? '…' : t('civic.clusterButton')}
+          </button>
+        )}
         <select
           value={corridorFilter}
           onChange={(e) => setCorridorFilter(e.target.value)}
           className="ml-auto rounded-full border border-white bg-white/80 px-3.5 py-1.5 text-xs font-semibold text-[#1F1B24] outline-none"
           aria-label="Corridor filter"
         >
-          <option value="all">All corridors</option>
+          <option value="all">{t('civic.allCorridors')}</option>
           {PUNE_CORRIDORS.map((c) => (
             <option key={c.name}>{c.name}</option>
           ))}
@@ -194,7 +233,7 @@ export default function CivicPage() {
           className="rounded-full border border-white bg-white/80 px-3.5 py-1.5 text-xs font-semibold text-[#1F1B24] outline-none"
           aria-label="Status filter"
         >
-          <option value="all">All statuses</option>
+          <option value="all">{t('civic.allStatuses')}</option>
           {STATUSES.map((s) => (
             <option key={s.id} value={s.id}>
               {t(s.key)}
@@ -212,12 +251,12 @@ export default function CivicPage() {
         <table className="w-full min-w-[720px] text-left text-sm">
           <thead className="border-b border-white/80 bg-white/50 text-xs uppercase text-[#6C6474]">
             <tr>
-              <th className="px-4 py-3">Ticket</th>
-              <th className="px-4 py-3">Corridor</th>
-              <th className="px-4 py-3">Reports</th>
-              <th className="px-4 py-3">Severity</th>
-              <th className="px-4 py-3">Assigned to</th>
-              <th className="px-4 py-3">Status</th>
+              <th className="px-4 py-3">{t('civic.tableTicket')}</th>
+              <th className="px-4 py-3">{t('civic.tableCorridor')}</th>
+              <th className="px-4 py-3">{t('civic.tableReports')}</th>
+              <th className="px-4 py-3">{t('civic.tableSeverity')}</th>
+              <th className="px-4 py-3">{t('civic.tableAssigned')}</th>
+              <th className="px-4 py-3">{t('civic.tableStatus')}</th>
             </tr>
           </thead>
           <tbody>
@@ -229,33 +268,42 @@ export default function CivicPage() {
               </tr>
             ) : (
               visible.map((tk) => (
-              <tr key={tk.id} data-testid="ticket-row" className="border-t border-white/70">
-                <td className="px-4 py-3 font-semibold text-[#1F1B24]">{tk.title}</td>
-                <td className="px-4 py-3 text-xs text-[#5C5563]">{tk.corridor}</td>
-                <td className="px-4 py-3 font-semibold">{tk.report_count}</td>
-                <td className="px-4 py-3">
-                  <span
-                    className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${SEVERITY_STYLE[tk.severity] ?? ''}`}
-                  >
-                    {tk.severity}
-                  </span>
-                </td>
-                <td className="px-4 py-3 text-xs text-[#5C5563]">{tk.assigned_org}</td>
-                <td className="px-4 py-3">
-                  <select
-                    value={tk.status}
-                    onChange={(e) => void changeStatus(tk.id, e.target.value as CivicTicketStatus)}
-                    aria-label={`Status for ${tk.title}`}
-                    className="rounded-full border border-white bg-white/85 px-3 py-1 text-xs font-semibold text-[#1F1B24] outline-none"
-                  >
-                    {STATUSES.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {t(s.key)}
-                      </option>
-                    ))}
-                  </select>
-                </td>
-              </tr>
+                <tr key={tk.id} data-testid="ticket-row" className="border-t border-white/70">
+                  <td className="px-4 py-3 font-semibold text-[#1F1B24]">{tk.title}</td>
+                  <td className="px-4 py-3 text-xs text-[#5C5563]">{tk.corridor}</td>
+                  <td className="px-4 py-3 font-semibold">{tk.report_count}</td>
+                  <td className="px-4 py-3">
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${SEVERITY_STYLE[tk.severity] ?? ''}`}
+                    >
+                      {tk.severity}
+                    </span>
+                  </td>
+                  <td className="px-4 py-3 text-xs text-[#5C5563]">{tk.assigned_org}</td>
+                  <td className="px-4 py-3">
+                    {isCivicAdmin ? (
+                      <select
+                        value={tk.status}
+                        onChange={(e) => void changeStatus(tk.id, e.target.value as CivicTicketStatus)}
+                        aria-label={`Status for ${tk.title}`}
+                        className="rounded-full border border-white bg-white/85 px-3 py-1 text-xs font-semibold text-[#1F1B24] outline-none cursor-pointer"
+                      >
+                        {STATUSES.map((s) => (
+                          <option key={s.id} value={s.id}>
+                            {t(s.key)}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <span
+                        data-testid="readonly-ticket-status"
+                        className={`inline-flex items-center rounded-full border px-3 py-1 text-xs font-bold ${STATUS_BADGE_STYLE[tk.status]}`}
+                      >
+                        {statusLabel(tk.status)}
+                      </span>
+                    )}
+                  </td>
+                </tr>
               ))
             )}
           </tbody>

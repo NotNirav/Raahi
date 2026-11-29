@@ -206,14 +206,18 @@ export default function MapPage() {
         />
       </div>
 
-      <div className="flex flex-wrap items-center gap-4 px-2 text-xs font-semibold text-[#5C5563]">
+      <div className="flex flex-wrap items-center gap-3 px-2 text-xs font-semibold text-[#5C5563]">
         <span className="inline-flex items-center gap-1.5 rounded-full bg-white/65 px-3 py-1">
           <span className="h-2.5 w-2.5 rounded-full bg-[#059669]" />
           {t('map.legendHavens')} ({havens.length})
         </span>
         <span className="inline-flex items-center gap-1.5 rounded-full bg-white/65 px-3 py-1">
+          <span className="h-2.5 w-2.5 rounded-full bg-[#0284C7]" />
+          {t('map.legendPositive')} ({hazards.filter((h) => h.severity <= 2 || /^positive\b/i.test(h.description)).length})
+        </span>
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-white/65 px-3 py-1">
           <span className="h-2.5 w-2.5 rounded-full bg-[#D97706]" />
-          {t('map.legendHazards')} ({hazards.length})
+          {t('map.legendHazards')} ({hazards.filter((h) => !(h.severity <= 2 || /^positive\b/i.test(h.description))).length})
         </span>
       </div>
 
@@ -284,7 +288,7 @@ export default function MapPage() {
           <p className="text-xs text-[#6C6474] sm:col-span-2">
             {picked
               ? `Pin: ${picked.lat.toFixed(4)}, ${picked.lng.toFixed(4)}`
-              : 'Tap the map to drop a pin, or use GPS. Defaults to corridor centre.'}
+              : t('map.gpsHint')}
           </p>
           {reportError && (
             <p role="alert" className="text-xs font-semibold text-red-700 sm:col-span-2">
@@ -332,10 +336,10 @@ export default function MapPage() {
           <div data-testid="corridor-brief" className="space-y-2 rounded-2xl bg-white/75 p-4 text-sm text-[#1F1B24]">
             <p className="leading-relaxed">{brief.summary}</p>
             <p>
-              <strong>Lighting:</strong> {brief.lightingStatus}
+              <strong>{t('map.lightingLabel')}:</strong> {brief.lightingStatus}
             </p>
             <p>
-              <strong>Crowd vitality:</strong> {brief.crowdVitality}
+              <strong>{t('map.crowdLabel')}:</strong> {brief.crowdVitality}
             </p>
             {brief.cautionPoints.length > 0 && (
               <ul className="list-disc pl-5 text-xs text-[#5C5563]">

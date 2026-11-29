@@ -75,6 +75,15 @@ export interface Post {
   created_at: string;
 }
 
+export interface PostReply {
+  id: string;
+  post_id: string;
+  author_id: string | null;
+  is_anonymous: boolean;
+  content: string;
+  created_at: string;
+}
+
 export type HazardCategory = 'lighting' | 'harassment' | 'footpath' | 'transit' | 'crowd';
 export type HazardExpiryHours = 6 | 24 | 48;
 
@@ -107,6 +116,7 @@ export interface SafeHaven {
 }
 
 export type PodStatus = 'open' | 'active' | 'completed';
+export type PodType = 'walking' | 'two_wheeler' | 'four_wheeler';
 
 export interface CommutePod {
   id: string;
@@ -115,10 +125,23 @@ export interface CommutePod {
   destination_label: string;
   corridor: string;
   departure_time: string;
+  pod_type: PodType;
+  meeting_point?: string | null;
   max_members: number;
   member_ids: string[];
   status: PodStatus;
   created_at: string;
+}
+
+export interface PodLocation {
+  id: string;
+  pod_id: string;
+  user_id: string;
+  lat: number;
+  lng: number;
+  status_note: string;
+  is_live: boolean;
+  updated_at: string;
 }
 
 export type SosAlertType = 'red_sos' | 'yellow_ping';
@@ -261,9 +284,11 @@ export type RaahiTableName =
   | 'peer_vouches'
   | 'posts'
   | 'post_supports'
+  | 'post_replies'
   | 'hazard_reports'
   | 'safe_havens'
   | 'commute_pods'
+  | 'pod_locations'
   | 'sos_alerts'
   | 'sos_responders'
   | 'civic_tickets';
@@ -273,6 +298,13 @@ export interface CreatePostInput {
   is_anonymous?: boolean;
   category: PostCategory;
   corridor: string;
+  content: string;
+}
+
+export interface CreatePostReplyInput {
+  post_id: string;
+  author_id: string | null;
+  is_anonymous?: boolean;
   content: string;
 }
 
@@ -293,7 +325,18 @@ export interface CreateCommutePodInput {
   destination_label: string;
   corridor: string;
   departure_time: string;
+  pod_type?: PodType;
+  meeting_point?: string | null;
   max_members?: number;
+}
+
+export interface UpsertPodLocationInput {
+  pod_id: string;
+  user_id: string;
+  lat: number;
+  lng: number;
+  status_note?: string;
+  is_live?: boolean;
 }
 
 export interface CreateSosAlertInput {

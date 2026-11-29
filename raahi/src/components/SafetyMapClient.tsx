@@ -22,17 +22,26 @@ const HAZARD_COLORS: Record<string, string> = {
   crowd: '#2563EB',
 };
 
-function badge(color: string, glyph: string, size = 30): L.DivIcon {
+function badge(color: string, svgHtml: string, size = 30): L.DivIcon {
   return L.divIcon({
     className: 'leaflet-div-icon',
     iconSize: [size, size],
     iconAnchor: [size / 2, size / 2],
-    html: `<div style="width:${size}px;height:${size}px;border-radius:9999px;background:${color};color:#fff;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:700;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35)">${glyph}</div>`,
+    html: `<div style="width:${size}px;height:${size}px;border-radius:9999px;background:${color};color:#fff;display:flex;align-items:center;justify-content:center;line-height:0;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35)">${svgHtml}</div>`,
   });
 }
 
 const SAFE_HAVEN_SHIELD_SVG =
   '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></svg>';
+
+const POSITIVE_CHECK_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>';
+
+const HAZARD_ALERT_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4"/><path d="M12 17h.01"/></svg>';
+
+const PICKED_PIN_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>';
 
 function isValidLatLng(lat: unknown, lng: unknown): boolean {
   return (
@@ -91,7 +100,11 @@ export default function SafetyMapClient({
     });
     layerRef.current = L.layerGroup().addTo(map);
     mapRef.current = map;
+    const timer = window.setTimeout(() => {
+      map.invalidateSize();
+    }, 150);
     return () => {
+      window.clearTimeout(timer);
       map.remove();
       mapRef.current = null;
       layerRef.current = null;
@@ -132,9 +145,9 @@ export default function SafetyMapClient({
         (preference === 'active_crowd' && hz.category !== 'crowd' && hz.category !== 'harassment');
       const safeSeverity = Math.min(5, Math.max(1, Math.round(Number(hz.severity) || 3)));
       const color = isPositive ? '#0284C7' : (HAZARD_COLORS[hz.category] ?? '#D97706');
-      const glyph = isPositive ? '&#10003;' : '!';
+      const iconSvg = isPositive ? POSITIVE_CHECK_SVG : HAZARD_ALERT_SVG;
       L.marker([hz.lat, hz.lng], {
-        icon: badge(color, glyph, dimmed ? 22 : 30),
+        icon: badge(color, iconSvg, dimmed ? 24 : 30),
         opacity: dimmed ? 0.45 : 1,
       })
         .bindPopup(
@@ -144,7 +157,7 @@ export default function SafetyMapClient({
     });
 
     if (picked && isValidLatLng(picked.lat, picked.lng)) {
-      L.marker([picked.lat, picked.lng], { icon: badge('#9D174D', '+', 28) }).addTo(layer);
+      L.marker([picked.lat, picked.lng], { icon: badge('#9D174D', PICKED_PIN_SVG, 28) }).addTo(layer);
     }
   }, [havens, hazards, preference, picked]);
 

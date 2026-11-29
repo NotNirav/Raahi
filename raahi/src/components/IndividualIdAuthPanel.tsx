@@ -113,8 +113,12 @@ export default function IndividualIdAuthPanel({
     [personas]
   );
 
-  const navigateAfterAuth = () => {
+  const navigateAfterAuth = (profile?: Profile) => {
     onSuccess?.();
+    if (profile?.role === 'admin') {
+      router.push('/civic');
+      return;
+    }
     router.push(nextPath.startsWith('/') ? nextPath : '/hub');
   };
 
@@ -138,7 +142,7 @@ export default function IndividualIdAuthPanel({
       return;
     }
     setPendingApplicantId(null);
-    navigateAfterAuth();
+    navigateAfterAuth(profile);
   };
 
   const handleExistingLogin = (event: React.FormEvent) => {
@@ -174,7 +178,7 @@ export default function IndividualIdAuthPanel({
       setError('This verification request was declined.');
       return;
     }
-    navigateAfterAuth();
+    navigateAfterAuth(profile);
   };
 
   const handleRecheckApproval = async () => {
@@ -186,7 +190,7 @@ export default function IndividualIdAuthPanel({
       const res = loginWithPersona(pendingApplicantId);
       if (res.ok) {
         setPendingApplicantId(null);
-        navigateAfterAuth();
+        navigateAfterAuth(res.profile);
       } else if (res.reason === 'pending_moderator') {
         setError('Still awaiting approval from a Tier-3 Local Moderator.');
       } else if (res.reason === 'rejected') {
@@ -407,10 +411,10 @@ export default function IndividualIdAuthPanel({
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={navigateAfterAuth}
+              onClick={() => navigateAfterAuth(activePersona)}
               className="inline-flex items-center gap-1.5 rounded-full bg-[#1F1B24] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#31293B] transition-colors cursor-pointer"
             >
-              <span>Continue to Hub</span>
+              <span>{activePersona.role === 'admin' ? 'Continue to Civic Pulse' : 'Continue to Hub'}</span>
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
             <button

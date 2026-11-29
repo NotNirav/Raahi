@@ -192,3 +192,43 @@ export async function decryptVaultEntry(
   const jsonText = new TextDecoder().decode(decryptedBuffer);
   return JSON.parse(jsonText) as VaultPlaintextPayload;
 }
+
+const VAULT_DEMO_SEEDED_KEY = 'raahi_vault_demo_seeded_v1';
+
+export async function seedDemoVaultEntries(options?: { force?: boolean }): Promise<EncryptedVaultRecord[]> {
+  if (!isBrowserCryptoAvailable()) return [];
+  const existing = pruneExpiredVaultEntries();
+  const alreadySeeded = window.localStorage.getItem(VAULT_DEMO_SEEDED_KEY) === '1';
+
+  if (!options?.force && (existing.length > 0 || alreadySeeded)) {
+    return listVaultEntries();
+  }
+
+  window.localStorage.setItem(VAULT_DEMO_SEEDED_KEY, '1');
+
+  await encryptVaultEntry(
+    {
+      note: 'POSITIVE Check-In: Reached Fergusson Main Gate 24/7 Security Desk safely with 2-wheeler buddy pod.',
+      lat: 18.5236,
+      lng: 73.8396,
+      corridor: 'FC Road / Deccan',
+      sourceMode: 'synthetic',
+      recordedAt: new Date(Date.now() - 2 * 3600 * 1000).toISOString(),
+    },
+    24
+  );
+
+  await encryptVaultEntry(
+    {
+      note: 'INCIDENT Snapshot: Repeated catcalling & unlit service lane near Hinjewadi Phase 1 South Gate (retained 7d for safety cell escalation).',
+      lat: 18.5898,
+      lng: 73.7411,
+      corridor: 'Hinjewadi IT Park',
+      sourceMode: 'synthetic',
+      recordedAt: new Date(Date.now() - 45 * 60 * 1000).toISOString(),
+    },
+    168
+  );
+
+  return listVaultEntries();
+}

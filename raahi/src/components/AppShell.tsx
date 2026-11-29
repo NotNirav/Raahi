@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
@@ -10,10 +10,13 @@ import {
   LogOut,
   Map as MapIcon,
   MessageCircleHeart,
+  Search,
+  ShieldAlert,
   Users,
 } from 'lucide-react';
 import CamouflageOverlay from '@/components/CamouflageOverlay';
 import FloatingSOS from '@/components/FloatingSOS';
+import PeopleSearchModal from '@/components/PeopleSearchModal';
 import TrustBadge from '@/components/TrustBadge';
 import { usePersona } from '@/context/PersonaContext';
 import type { TranslationKey } from '@/lib/i18n';
@@ -27,11 +30,15 @@ interface NavItem {
   icon: React.ComponentType<{ className?: string; 'aria-hidden'?: boolean }>;
 }
 
-const NAV_ITEMS: NavItem[] = [
+const COMMUTER_NAV_ITEMS: NavItem[] = [
   { href: '/hub', labelKey: 'nav.hub', icon: MessageCircleHeart },
   { href: '/pods', labelKey: 'nav.pods', icon: Users },
   { href: '/map', labelKey: 'nav.map', icon: MapIcon },
   { href: '/vault', labelKey: 'nav.vault', icon: Lock },
+  { href: '/civic', labelKey: 'nav.civic', icon: Building2 },
+];
+
+const ADMIN_NAV_ITEMS: NavItem[] = [
   { href: '/civic', labelKey: 'nav.civic', icon: Building2 },
 ];
 
@@ -56,12 +63,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     toggleCamouflage,
   } = usePersona();
 
+  const [peopleSearchOpen, setPeopleSearchOpen] = useState(false);
   const isLandingRoute = pathname === '/';
   const cloudConnected = isSupabaseConfigured();
   const signingOutRef = useRef(false);
   const isAccountPendingOrRejected =
     activePersona?.verification_status === 'pending_moderator' ||
     activePersona?.verification_status === 'rejected';
+  const isCivicAdmin = activePersona?.role === 'admin';
+  const isCivicRoute = pathname.startsWith('/civic');
 
   useEffect(() => {
     if (isLandingRoute) {
@@ -77,12 +87,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         logout();
       }
       router.replace(`/?login=1&next=${encodeURIComponent(pathname || '/hub')}`);
+      return;
+    }
+    if (isAuthReady && isAuthenticated && isCivicAdmin && !isCivicRoute) {
+      router.replace('/civic');
     }
   }, [
     isLandingRoute,
     isAuthReady,
     isAuthenticated,
     isAccountPendingOrRejected,
+    isCivicAdmin,
+    isCivicRoute,
     logout,
     pathname,
     router,
@@ -120,6 +136,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     );
   }
 
+  const navItems = isCivicAdmin ? ADMIN_NAV_ITEMS : COMMUTER_NAV_ITEMS;
+
   const handleSignOut = () => {
     signingOutRef.current = true;
     logout();
@@ -137,7 +155,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <header data-testid="app-header" className="sticky top-0 z-30 px-3 pt-3 sm:px-6">
           <div className="mx-auto max-w-7xl sense-glass rounded-full px-4 py-2 sm:px-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              {/* Mobile Brand + Desktop Tagline */}
               <Link
                 href="/"
                 className="flex items-center gap-2.5 rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[#9D174D]"
@@ -165,7 +182,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </div>
               </Link>
 
-              {/* Right Utility Pills — Strict Single Verified Session (No Switcher Dropdown) */}
+              {/* Right Utility Pills */}
               <div className="flex flex-wrap items-center gap-2">
                 {activePersona && (
                   <div
@@ -173,13 +190,25 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     className="flex items-center gap-1.5 rounded-full border border-white/90 bg-white/80 px-3 py-1 shadow-2xs"
                   >
                     <span className="h-2 w-2 rounded-full bg-[#059669] shrink-0" aria-hidden="true" />
-                    <span className="text-xs font-bold text-[#1F1B24] max-w-[145px] sm:max-w-[200px] truncate">
+                    <span className="text-xs font-bold text-[#1F1B24] max-w-[140px] sm:max-w-[190px] truncate">
                       {activePersona.display_name}
                     </span>
                     <span className="rounded-full bg-[#9D174D]/10 px-2 py-0.5 font-mono text-[10px] font-bold text-[#9D174D]">
-                      T{activePersona.trust_tier}
+                      {getMemberCode(activePersona)} · {isCivicAdmin ? 'ADMIN' : `T${activePersona.trust_tier}`}
                     </span>
                   </div>
+                )}
+
+                {!isCivicAdmin && (
+                  <button
+                    type="button"
+                    onClick={() => setPeopleSearchOpen(true)}
+                    data-testid="open-people-search"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-white/90 bg-white/75 px-3 py-1.5 text-xs font-semibold text-[#1F1B24] hover:bg-white transition-colors cursor-pointer min-h-[34px] shadow-2xs"
+                  >
+                    <Search className="h-3.5 w-3.5 text-[#9D174D]" aria-hidden="true" />
+                    <span className="hidden sm:inline">{t('header.searchPeople')}</span>
+                  </button>
                 )}
 
                 <div
@@ -207,26 +236,28 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   })}
                 </div>
 
-                <button
-                  type="button"
-                  onClick={toggleCamouflage}
-                  title={t('header.camouflageTitle')}
-                  aria-label={t('header.camouflageButton')}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-white/90 bg-white/75 px-3 py-1.5 text-xs font-semibold text-[#1F1B24] hover:bg-white transition-colors cursor-pointer min-h-[34px] shadow-2xs"
-                >
-                  <EyeOff className="h-3.5 w-3.5 text-[#9D174D]" aria-hidden="true" />
-                  <span className="hidden lg:inline">{t('header.camouflageButton')}</span>
-                </button>
+                {!isCivicAdmin && (
+                  <button
+                    type="button"
+                    onClick={toggleCamouflage}
+                    title={t('header.camouflageTitle')}
+                    aria-label={t('header.camouflageButton')}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-white/90 bg-white/75 px-3 py-1.5 text-xs font-semibold text-[#1F1B24] hover:bg-white transition-colors cursor-pointer min-h-[34px] shadow-2xs"
+                  >
+                    <EyeOff className="h-3.5 w-3.5 text-[#9D174D]" aria-hidden="true" />
+                    <span className="hidden lg:inline">{t('header.camouflageButton')}</span>
+                  </button>
+                )}
 
                 <button
                   type="button"
                   onClick={handleSignOut}
-                  title="Sign out of this account"
-                  aria-label="Sign out"
+                  title={t('header.signOut')}
+                  aria-label={t('header.signOut')}
                   className="inline-flex items-center gap-1 rounded-full border border-white/90 bg-white/75 px-3 py-1.5 text-xs font-semibold text-[#5C5563] hover:text-[#1F1B24] hover:bg-white transition-colors cursor-pointer min-h-[34px] shadow-2xs"
                 >
                   <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span className="hidden sm:inline">Sign out</span>
+                  <span className="hidden sm:inline">{t('header.signOut')}</span>
                 </button>
               </div>
             </div>
@@ -247,7 +278,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </div>
 
               <nav aria-label="Primary navigation" className="flex flex-col gap-1.5">
-                {NAV_ITEMS.map((item) => {
+                {navItems.map((item) => {
                   const Icon = item.icon;
                   const isActive =
                     item.href === '/hub'
@@ -287,18 +318,41 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     </p>
                   </div>
                 </div>
-                <TrustBadge profile={activePersona} showVouchButton={false} compact />
+                {isCivicAdmin ? (
+                  <p className="rounded-xl bg-amber-50/90 border border-amber-200 px-3 py-1.5 text-[11px] font-semibold text-amber-900">
+                    {t('admin.restrictedTitle')}
+                  </p>
+                ) : (
+                  <TrustBadge profile={activePersona} showVouchButton={false} compact />
+                )}
               </div>
             )}
           </aside>
 
           <main className="min-w-0 flex-1">
-            {activePersona && (
+            {activePersona && !isCivicAdmin && (
               <div data-testid="active-trust-badge" className="mb-4 flex md:hidden flex-wrap items-center justify-between gap-2 sense-glass rounded-2xl px-3.5 py-2.5">
                 <TrustBadge profile={activePersona} showVouchButton={false} compact />
               </div>
             )}
-            {children}
+            {isCivicAdmin && !isCivicRoute ? (
+              <div
+                data-testid="admin-restricted-panel"
+                className="sense-glass-strong rounded-[28px] p-6 text-center space-y-3 max-w-lg mx-auto mt-8"
+              >
+                <ShieldAlert className="mx-auto h-8 w-8 text-[#9D174D]" aria-hidden="true" />
+                <h1 className="text-lg font-extrabold text-[#1F1B24]">{t('admin.restrictedTitle')}</h1>
+                <p className="text-sm text-[#5C5563]">{t('admin.restrictedDesc')}</p>
+                <Link
+                  href="/civic"
+                  className="inline-flex items-center gap-2 rounded-full bg-[#9D174D] px-5 py-2 text-xs font-bold text-white"
+                >
+                  {t('admin.goToCivicBtn')}
+                </Link>
+              </div>
+            ) : (
+              children
+            )}
           </main>
         </div>
 
@@ -307,8 +361,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           aria-label="Mobile navigation"
           className="md:hidden fixed bottom-0 inset-x-0 z-30 border-t border-white/80 bg-white/80 backdrop-blur-xl"
         >
-          <div className="grid grid-cols-5">
-            {NAV_ITEMS.map((item) => {
+          <div className={`grid ${isCivicAdmin ? 'grid-cols-1' : 'grid-cols-5'}`}>
+            {navItems.map((item) => {
               const Icon = item.icon;
               const isActive =
                 item.href === '/hub'
@@ -332,8 +386,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </nav>
 
-        <FloatingSOS />
+        {!isCivicAdmin && <FloatingSOS />}
       </div>
+
+      {!isCivicAdmin && (
+        <PeopleSearchModal
+          open={peopleSearchOpen}
+          onClose={() => setPeopleSearchOpen(false)}
+        />
+      )}
 
       <CamouflageOverlay />
     </>

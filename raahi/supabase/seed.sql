@@ -24,7 +24,11 @@ INSERT INTO safe_havens (id, name, haven_type, lat, lng, corridor, open_24x7, ph
   ('10000000-0000-0000-0000-000000000009', 'Fergusson College Main Gate Security', 'campus_security', 18.5236, 73.8396, 'FC Road / Deccan', true, '+91-2067656000', true),
   ('10000000-0000-0000-0000-000000000010', 'MIT-WPU Kothrud Gate 1 Security Bay', 'campus_security', 18.5177, 73.8152, 'Kothrud', true, '+91-2071177100', true),
   ('10000000-0000-0000-0000-000000000011', 'Symbiosis Viman Nagar Campus Security', 'campus_security', 18.5664, 73.9082, 'Viman Nagar', true, '+91-2026521900', true),
-  ('10000000-0000-0000-0000-000000000012', 'Infosys Circle 24h Night Cafe & Guard Post', 'cafe', 18.5939, 73.7366, 'Hinjewadi IT Park', true, '+91-2022938800', true)
+  ('10000000-0000-0000-0000-000000000012', 'Infosys Circle 24h Night Cafe & Guard Post', 'cafe', 18.5939, 73.7366, 'Hinjewadi IT Park', true, '+91-2022938800', true),
+  ('10000000-0000-0000-0000-000000000013', 'Goodluck 24h Night Cafe & Security Point', 'cafe', 18.5214, 73.8414, 'FC Road / Deccan', true, '+91-2025651100', true),
+  ('10000000-0000-0000-0000-000000000014', 'Shivajinagar Metro Station Security Desk', 'campus_security', 18.5321, 73.8518, 'Shivajinagar / COEP', true, '+91-2025519900', true),
+  ('10000000-0000-0000-0000-000000000015', 'Phoenix Marketcity 24x7 Security Hub', 'campus_security', 18.5622, 73.9168, 'Viman Nagar', true, '+91-2066890100', true),
+  ('10000000-0000-0000-0000-000000000016', 'Vanaz Metro Girls Hostel & Security Post', 'hostel', 18.5101, 73.8029, 'Kothrud', true, '+91-2025467788', true)
 ON CONFLICT (id) DO NOTHING;
 
 -- 16 Mixed Street Condition Reports (negative hazard cautions + positive bright/vitality confirmations + 2 expired)
@@ -44,7 +48,11 @@ INSERT INTO hazard_reports (id, reporter_id, corridor, lat, lng, category, sever
   ('20000000-0000-0000-0000-000000000013', '55555555-5555-5555-5555-555555555555', 'Viman Nagar', 18.5671, 73.9129, 'crowd', 1, 'POSITIVE: Dutta Mandir Chowk has bustling evening footfall, bright stores, and security marshals.', 9, NOW() + INTERVAL '48 hours'),
   ('20000000-0000-0000-0000-000000000014', '66666666-6666-6666-6666-666666666666', 'Hinjewadi IT Park', 18.5920, 73.7399, 'transit', 2, 'POSITIVE: Guarded & floodlit women shuttle pickup bay operational at Phase 1 Main Gate.', 8, NOW() + INTERVAL '48 hours'),
   ('20000000-0000-0000-0000-000000000015', '11111111-1111-1111-1111-111111111111', 'Shivajinagar / COEP', 18.5330, 73.8535, 'footpath', 3, 'NEGATIVE: Waterlogged construction detour near Engineering College Chowk (resolved soon).', 2, NOW() - INTERVAL '3 hours'),
-  ('20000000-0000-0000-0000-000000000016', '22222222-2222-2222-2222-222222222222', 'FC Road / Deccan', 18.5175, 73.8442, 'lighting', 3, 'EXPIRED: Temporary power outage near Garware Bridge (power restored).', 3, NOW() - INTERVAL '6 hours')
+  ('20000000-0000-0000-0000-000000000016', '22222222-2222-2222-2222-222222222222', 'FC Road / Deccan', 18.5175, 73.8442, 'lighting', 3, 'EXPIRED: Temporary power outage near Garware Bridge (power restored).', 3, NOW() - INTERVAL '6 hours'),
+  ('20000000-0000-0000-0000-000000000017', '11111111-1111-1111-1111-111111111111', 'Shivajinagar / COEP', 18.5318, 73.8532, 'transit', 1, 'POSITIVE: Lit PMPML & Metro feeder shuttle bay with uniformed marshals until 11:30 PM.', 8, NOW() + INTERVAL '48 hours'),
+  ('20000000-0000-0000-0000-000000000018', '55555555-5555-5555-5555-555555555555', 'Viman Nagar', 18.5632, 73.9154, 'lighting', 4, 'NEGATIVE: Dark shortcut behind Phoenix back road near parking exit — use main Nagar Rd.', 6, NOW() + INTERVAL '36 hours'),
+  ('20000000-0000-0000-0000-000000000019', '22222222-2222-2222-2222-222222222222', 'FC Road / Deccan', 18.5179, 73.8398, 'footpath', 3, 'NEGATIVE: Uneven tree-root footpath tiles near BMCC road corner; walk inside lane.', 4, NOW() + INTERVAL '24 hours'),
+  ('20000000-0000-0000-0000-000000000020', '88888888-8888-8888-8888-888888888888', 'Kothrud', 18.5142, 73.8138, 'crowd', 1, 'POSITIVE: Active student eateries & bright streetlamps outside MIT-WPU main chowk.', 9, NOW() + INTERVAL '48 hours')
 ON CONFLICT (id) DO NOTHING;
 
 -- 16 Diverse Solidarity Social Hub Posts (positive wins + support + cautionary alerts, named & anonymous)
@@ -67,15 +75,34 @@ INSERT INTO posts (id, author_id, is_anonymous, category, corridor, content, upv
   ('30000000-0000-0000-0000-000000000016', '22222222-2222-2222-2222-222222222222', false, 'hostel_career', 'FC Road / Deccan', 'Sharing a verified checklist of affordable women PGs near Deccan/JM Road with 24x7 biometric entry and lit street frontage.', 39, NOW() - INTERVAL '5 minutes')
 ON CONFLICT (id) DO NOTHING;
 
--- 7 Active Micro-Commute Pods across Pune (open, almost full, and full)
-INSERT INTO commute_pods (id, creator_id, origin_label, destination_label, corridor, departure_time, max_members, member_ids, status) VALUES
-  ('40000000-0000-0000-0000-000000000001', '22222222-2222-2222-2222-222222222222', 'COEP Main Gate', 'Shivajinagar Metro Station', 'Shivajinagar / COEP', '8:15 PM Today', 4, ARRAY['22222222-2222-2222-2222-222222222222'::UUID], 'open'),
-  ('40000000-0000-0000-0000-000000000002', '11111111-1111-1111-1111-111111111111', 'FC Road Goodluck Chowk', 'Deccan Bus Terminal', 'FC Road / Deccan', '8:45 PM Today', 3, ARRAY['11111111-1111-1111-1111-111111111111'::UUID, '22222222-2222-2222-2222-222222222222'::UUID], 'open'),
-  ('40000000-0000-0000-0000-000000000003', '66666666-6666-6666-6666-666666666666', 'Hinjewadi Phase 1 Gate 2', 'Wakad Bridge Shuttle Stop', 'Hinjewadi IT Park', '9:30 PM Today', 4, ARRAY['66666666-6666-6666-6666-666666666666'::UUID], 'open'),
-  ('40000000-0000-0000-0000-000000000004', '55555555-5555-5555-5555-555555555555', 'Symbiosis Main Gate', 'Viman Nagar Dutta Mandir Chowk', 'Viman Nagar', '8:30 PM Today', 4, ARRAY['55555555-5555-5555-5555-555555555555'::UUID, '11111111-1111-1111-1111-111111111111'::UUID], 'open'),
-  ('40000000-0000-0000-0000-000000000005', '88888888-8888-8888-8888-888888888888', 'MIT-WPU Gate 1', 'Vanaz Metro Station', 'Kothrud', '7:50 PM Today', 3, ARRAY['88888888-8888-8888-8888-888888888888'::UUID, '22222222-2222-2222-2222-222222222222'::UUID, '55555555-5555-5555-5555-555555555555'::UUID], 'open'),
-  ('40000000-0000-0000-0000-000000000006', '66666666-6666-6666-6666-666666666666', 'Infosys Phase 1 Circle', 'Blue Ridge Hostel Gate', 'Hinjewadi IT Park', '10:00 PM Today', 4, ARRAY['66666666-6666-6666-6666-666666666666'::UUID, '88888888-8888-8888-8888-888888888888'::UUID], 'active'),
-  ('40000000-0000-0000-0000-000000000007', '11111111-1111-1111-1111-111111111111', 'Fergusson Main Gate', 'Savitri Girls Hostel', 'FC Road / Deccan', '9:15 PM Today', 4, ARRAY['11111111-1111-1111-1111-111111111111'::UUID], 'open')
+-- 7 Active Micro-Commute Pods across Pune (4-wheeler, 2-wheeler, walking)
+INSERT INTO commute_pods (id, creator_id, origin_label, destination_label, corridor, departure_time, pod_type, meeting_point, max_members, member_ids, status) VALUES
+  ('40000000-0000-0000-0000-000000000001', '22222222-2222-2222-2222-222222222222', 'COEP Main Gate', 'Shivajinagar Metro Station', 'Shivajinagar / COEP', '8:15 PM Today', 'walking', 'COEP Main Gate Security Booth (Under LED Mast)', 4, ARRAY['22222222-2222-2222-2222-222222222222'::UUID], 'open'),
+  ('40000000-0000-0000-0000-000000000002', '11111111-1111-1111-1111-111111111111', 'FC Road Goodluck Chowk', 'Deccan Bus Terminal', 'FC Road / Deccan', '8:45 PM Today', 'four_wheeler', 'Goodluck Chowk Lit Cafe Frontage (Shared Verified Cab)', 4, ARRAY['11111111-1111-1111-1111-111111111111'::UUID, '22222222-2222-2222-2222-222222222222'::UUID], 'open'),
+  ('40000000-0000-0000-0000-000000000003', '66666666-6666-6666-6666-666666666666', 'Hinjewadi Phase 1 Gate 2', 'Wakad Bridge Shuttle Stop', 'Hinjewadi IT Park', '9:30 PM Today', 'two_wheeler', 'Phase 1 Gate 2 Guard Cabin (Pillion Helmet Available)', 2, ARRAY['66666666-6666-6666-6666-666666666666'::UUID], 'open'),
+  ('40000000-0000-0000-0000-000000000004', '55555555-5555-5555-5555-555555555555', 'Symbiosis Main Gate', 'Viman Nagar Dutta Mandir Chowk', 'Viman Nagar', '8:30 PM Today', 'walking', 'Symbiosis Gate 1 Security Desk', 4, ARRAY['55555555-5555-5555-5555-555555555555'::UUID, '11111111-1111-1111-1111-111111111111'::UUID], 'open'),
+  ('40000000-0000-0000-0000-000000000005', '88888888-8888-8888-8888-888888888888', 'MIT-WPU Gate 1', 'Vanaz Metro Station', 'Kothrud', '7:50 PM Today', 'four_wheeler', 'MIT-WPU Gate 1 Security Bay (Women Carpool)', 3, ARRAY['88888888-8888-8888-8888-888888888888'::UUID, '22222222-2222-2222-2222-222222222222'::UUID, '55555555-5555-5555-5555-555555555555'::UUID], 'open'),
+  ('40000000-0000-0000-0000-000000000006', '11111111-1111-1111-1111-111111111111', 'Fergusson Main Gate', 'Savitri Girls Hostel', 'FC Road / Deccan', '9:15 PM Today', 'two_wheeler', 'FC Main Gate Guard Post (Scooty Tandem / Buddy Ride)', 2, ARRAY['11111111-1111-1111-1111-111111111111'::UUID], 'open'),
+  ('40000000-0000-0000-0000-000000000007', '88888888-8888-8888-8888-888888888888', 'Karve Statue Bus Stop', 'Paud Road Hostel Lane', 'Kothrud', '8:40 PM Today', 'walking', 'Wellness Forever 24/7 Pharmacy Entrance', 4, ARRAY['88888888-8888-8888-8888-888888888888'::UUID], 'open')
+ON CONFLICT (id) DO NOTHING;
+
+-- Initial Live Pod Member Locations
+INSERT INTO pod_locations (id, pod_id, user_id, lat, lng, status_note, is_live) VALUES
+  ('60000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-000000000002', '11111111-1111-1111-1111-111111111111', 18.5215, 73.8414, 'At Goodluck Chowk cafe frontage — cab booked (MH-12)', true),
+  ('60000000-0000-0000-0000-000000000002', '40000000-0000-0000-0000-000000000002', '22222222-2222-2222-2222-222222222222', 18.5194, 73.8409, 'Walking 2 mins north from FC Lane 4 toward Goodluck Chowk', true),
+  ('60000000-0000-0000-0000-000000000003', '40000000-0000-0000-0000-000000000001', '22222222-2222-2222-2222-222222222222', 18.5293, 73.8565, 'Waiting by COEP Main Gate security booth', true),
+  ('60000000-0000-0000-0000-000000000004', '40000000-0000-0000-0000-000000000004', '55555555-5555-5555-5555-555555555555', 18.5664, 73.9082, 'At Symbiosis Gate 1 — bright streetlamps', true),
+  ('60000000-0000-0000-0000-000000000005', '40000000-0000-0000-0000-000000000004', '11111111-1111-1111-1111-111111111111', 18.5671, 73.9110, 'En route from Viman Nagar library (3 mins away)', true)
+ON CONFLICT (pod_id, user_id) DO NOTHING;
+
+-- Q&A Replies on Hub Posts
+INSERT INTO post_replies (id, post_id, author_id, is_anonymous, content, created_at) VALUES
+  ('70000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000004', '88888888-8888-8888-8888-888888888888', false, 'Wellness Forever near Kothrud Stand stays open 24x7 and is tagged as a verified Safe Haven on the map! Noble Medical near MIT gate stays open till 12:30 AM too.', NOW() - INTERVAL '150 minutes'),
+  ('70000000-0000-0000-0000-000000000002', '30000000-0000-0000-0000-000000000004', '22222222-2222-2222-2222-222222222222', false, 'Confirming Wellness Forever — well-lit storefront and staff are super helpful if you need to wait inside for a cab.', NOW() - INTERVAL '126 minutes'),
+  ('70000000-0000-0000-0000-000000000003', '30000000-0000-0000-0000-000000000003', '88888888-8888-8888-8888-888888888888', false, 'Two students from MIT-WPU DSA circle are meeting at 4 PM at Karve Nagar Study Lounge — join us and we have an 8:40 PM walking pod back.', NOW() - INTERVAL '190 minutes'),
+  ('70000000-0000-0000-0000-000000000004', '30000000-0000-0000-0000-000000000001', '22222222-2222-2222-2222-222222222222', false, 'Thanks Ananya! Just pinned the Boat Club dark stretch on Safety Map and switched to the 8:15 PM COEP Main Gate walking pod.', NOW() - INTERVAL '310 minutes'),
+  ('70000000-0000-0000-0000-000000000005', '30000000-0000-0000-0000-000000000002', '11111111-1111-1111-1111-111111111111', false, 'Sending strength! My first month in Pune felt the exact same way — feel free to ping RAAHI-01 anytime for FC Road coffee or evening walk company.', NOW() - INTERVAL '258 minutes'),
+  ('70000000-0000-0000-0000-000000000006', '30000000-0000-0000-0000-000000000010', '55555555-5555-5555-5555-555555555555', false, 'Smart move stepping into Apollo 24x7! Glad you are safe — let us know if you want a peer vouch for Tier-2 Pods access.', NOW() - INTERVAL '24 minutes')
 ON CONFLICT (id) DO NOTHING;
 
 -- 9 Anonymized Civic & Campus Pulse SLA Tickets (resolved wins + active in_progress/acknowledged/open)

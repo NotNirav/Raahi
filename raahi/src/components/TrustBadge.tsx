@@ -41,7 +41,8 @@ export function TrustBadge({
   const alreadyVouched = hasVouchedFor(resolved.id);
   const actorCanVouch =
     Boolean(activePersona) &&
-    ((activePersona?.trust_tier ?? 1) >= 2 || activePersona?.role === 'admin') &&
+    activePersona?.role !== 'admin' &&
+    (activePersona?.trust_tier ?? 1) >= 2 &&
     !isSelf;
 
   const badgeLabel =
