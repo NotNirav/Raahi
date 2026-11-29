@@ -79,7 +79,7 @@ export default function CivicPage() {
     const med = median(hours);
     return {
       resolved: reportsResolved,
-      median: hours.length ? `${med.toFixed(1)}h` : 'Ã¢â‚¬â€',
+      median: hours.length ? `${med.toFixed(1)}h` : '—',
       hotspots,
       confidence: `${confidence}%`,
     };
@@ -107,7 +107,7 @@ export default function CivicPage() {
       setMessage(
         created.length
           ? `Created ${created.length} new ticket${created.length > 1 ? 's' : ''} from hazard clusters.`
-          : 'No new hazard clusters to convert Ã¢â‚¬â€ all current hazards are already ticketed.'
+          : 'No new hazard clusters to convert — all current hazards are already ticketed.'
       );
       await load();
     } catch {
@@ -173,7 +173,7 @@ export default function CivicPage() {
           className="inline-flex items-center gap-2 rounded-xl bg-[#9D174D] px-4 py-2 text-sm font-bold text-white disabled:opacity-60"
         >
           <Sparkles className="h-4 w-4" aria-hidden="true" />
-          {clustering ? 'Ã¢â‚¬Â¦' : t('civic.clusterButton')}
+          {clustering ? '…' : t('civic.clusterButton')}
         </button>
         <select
           value={corridorFilter}

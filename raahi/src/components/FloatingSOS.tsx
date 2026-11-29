@@ -98,7 +98,7 @@ export function FloatingSOS() {
       });
       await load();
     } catch {
-      setNotice('SOS saved locally but dispatch could not complete â€” use the 2G SMS fallback or call 112.');
+      setNotice('SOS saved locally but dispatch could not complete — use the 2G SMS fallback or call 112.');
     }
   }, [activePersona, load]);
 
@@ -128,7 +128,7 @@ export function FloatingSOS() {
   const cancelCountdown = () => {
     firedRef.current = true;
     setCountdown(null);
-    setNotice('SOS cancelled â€” no alert was sent.');
+    setNotice('SOS cancelled — no alert was sent.');
   };
 
   const sendYellow = async () => {
@@ -143,7 +143,7 @@ export function FloatingSOS() {
         lng: pos.lng,
         corridor: activePersona.home_corridor,
       });
-      setNotice('Yellow Ping sent â€” nearby verified peers have been notified (no police dispatch).');
+      setNotice('Yellow Ping sent — nearby verified peers have been notified (no police dispatch).');
       await load();
     } catch {
       setNotice('Could not send Yellow Ping. Please try again.');
@@ -222,15 +222,15 @@ export function FloatingSOS() {
                 <div className="flex items-start gap-2">
                   <div className="flex-1 space-y-1 text-xs text-[#1F1720]">
                     <p className="text-sm font-extrabold">
-                      {t('sos.responderBannerTitle')} â€”{' '}
+                      {t('sos.responderBannerTitle')} —{' '}
                       {a.alert_type === 'red_sos' ? t('sos.redButton') : t('sos.yellowButton')}
                     </p>
                     <p>
-                      {a.corridor} â€¢ {a.lat.toFixed(4)}, {a.lng.toFixed(4)}
+                      {a.corridor} • {a.lat.toFixed(4)}, {a.lng.toFixed(4)}
                     </p>
                     {a.police_dispatch_id && (
                       <p className="font-semibold">
-                        {t('sos.cadTicketLabel')}: {a.police_dispatch_id} â€¢ {t('sos.etaLabel')}:{' '}
+                        {t('sos.cadTicketLabel')}: {a.police_dispatch_id} • {t('sos.etaLabel')}:{' '}
                         {a.police_eta_mins}m
                       </p>
                     )}
@@ -250,7 +250,7 @@ export function FloatingSOS() {
                   onClick={() => void respond(a)}
                   className="mt-2 w-full rounded-xl bg-[#059669] px-3 py-2 text-xs font-bold text-white disabled:opacity-60"
                 >
-                  {joined ? `${t('sos.peersEnRouteLabel')} âœ“` : t('sos.onMyWayButton')}
+                  {joined ? `${t('sos.peersEnRouteLabel')} ✓` : t('sos.onMyWayButton')}
                 </button>
               </div>
             );
@@ -267,7 +267,7 @@ export function FloatingSOS() {
           >
             <p className="text-4xl font-extrabold text-red-600">{Math.max(countdown, 0)}</p>
             <p className="text-xs font-semibold text-[#1F1720]">
-              {t('sos.redButton')} â€” dispatching in {Math.max(countdown, 0)}s
+              {t('sos.redButton')} — dispatching in {Math.max(countdown, 0)}s
             </p>
             <button
               type="button"
@@ -311,7 +311,7 @@ export function FloatingSOS() {
                 )}
               </div>
             ) : (
-              <p className="text-xs text-[#6B5B65]">Contacting police dispatchâ€¦</p>
+              <p className="text-xs text-[#6B5B65]">Contacting police dispatch…</p>
             )}
             <p
               data-testid="peers-en-route"
@@ -319,7 +319,7 @@ export function FloatingSOS() {
             >
               <Users className="h-4 w-4" aria-hidden="true" />
               {myResponders.length} {t('sos.peersEnRouteLabel')}
-              {myResponders.length > 0 && ` â€” ${myResponders.map((r) => r.responder_name).join(', ')}`}
+              {myResponders.length > 0 && ` — ${myResponders.map((r) => r.responder_name).join(', ')}`}
             </p>
             <button
               type="button"

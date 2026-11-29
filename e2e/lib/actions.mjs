@@ -53,7 +53,7 @@ export async function switchPersona(page, personaRegex) {
   }
 
   const trigger = page
-    .locator('header button')
+    .locator('header button:visible')
     .filter({ hasText: /Ananya|Meera|Riya|Admin|Persona|Switch/i })
     .first();
   if ((await trigger.count()) > 0 && (await trigger.isVisible())) {
@@ -74,7 +74,7 @@ export async function switchLanguage(page, langCode) {
     return;
   }
   const sel = page
-    .locator('header select')
+    .locator('header select:visible')
     .filter({ hasText: /EN|HI|MR|हिं|मर/i })
     .first();
   if ((await sel.count()) > 0) {
@@ -102,7 +102,7 @@ export async function triggerDoubleEscape(page, gapMs = 80) {
 
 export async function toggleCamouflageViaHeader(page) {
   const headerBtn = page
-    .locator('header button')
+    .locator('header button:visible')
     .filter({ hasText: REGEX.camouflageTrigger })
     .first();
   if ((await headerBtn.count()) > 0 && (await headerBtn.isVisible())) {
@@ -112,7 +112,7 @@ export async function toggleCamouflageViaHeader(page) {
   }
   const ariaBtn = page
     .locator(
-      'header button[aria-label*="camouflage" i], header button[aria-label*="disguise" i], header button[aria-label*="study" i], header button[title*="camouflage" i], header button[title*="disguise" i], header button[title*="study" i]'
+      'header button[aria-label*="camouflage" i]:visible, header button[aria-label*="disguise" i]:visible, header button[aria-label*="study" i]:visible, header button[title*="camouflage" i]:visible, header button[title*="disguise" i]:visible, header button[title*="study" i]:visible'
     )
     .first();
   await ariaBtn.waitFor({ state: 'visible', timeout: 5000 });
@@ -158,14 +158,19 @@ export async function callSosDispatchApi(baseUrl, payload) {
 }
 
 export async function composeAndSubmitHubPost(page, { content, category, corridor, anonymous = false }) {
-  const textarea = page.locator('main textarea, form textarea').first();
+  const textarea = page.locator('main textarea:visible, form textarea:visible').first();
   await textarea.waitFor({ state: 'visible', timeout: 8000 });
 
   if (category) {
-    const catSelect = page
-      .locator('form select, main select')
+    const formCat = page
+      .locator('form select:visible')
       .filter({ hasText: /daily_life|Daily Life|Route Talk|Wellness/i })
       .first();
+    const mainCat = page
+      .locator('main select:visible')
+      .filter({ hasText: /daily_life|Daily Life|Route Talk|Wellness/i })
+      .first();
+    const catSelect = (await formCat.count()) > 0 ? formCat : mainCat;
     if ((await catSelect.count()) > 0) {
       await catSelect.selectOption(category).catch(async () => {
         const opts = await catSelect.locator('option').evaluateAll((els) =>
@@ -182,10 +187,15 @@ export async function composeAndSubmitHubPost(page, { content, category, corrido
   }
 
   if (corridor) {
-    const corrSelect = page
-      .locator('form select, main select')
+    const formCorr = page
+      .locator('form select:visible')
       .filter({ hasText: /Shivajinagar|Kothrud|Hinjewadi/i })
       .first();
+    const mainCorr = page
+      .locator('main select:visible')
+      .filter({ hasText: /Shivajinagar|Kothrud|Hinjewadi/i })
+      .first();
+    const corrSelect = (await formCorr.count()) > 0 ? formCorr : mainCorr;
     if ((await corrSelect.count()) > 0) {
       await corrSelect.selectOption(corridor).catch(async () => {
         const opts = await corrSelect.locator('option').evaluateAll((els) =>
@@ -254,8 +264,8 @@ export async function submitHazardReport(
   page,
   { category = 'lighting', severity = 4, expiry = '24h', description, corridor }
 ) {
-  const formScope = page.locator('form, [role="dialog"], aside, section').filter({
-    has: page.locator('textarea, input[type="text"]'),
+  const formScope = page.locator('form:visible, [role="dialog"]:visible, aside:visible, section:visible').filter({
+    has: page.locator('textarea:visible, input[type="text"]:visible'),
   }).last();
 
   if (corridor) {
@@ -347,6 +357,19 @@ export async function triggerYellowPing(page) {
   await pingBtn.waitFor({ state: 'visible', timeout: 8000 });
   await pingBtn.click();
   await page.waitForTimeout(350);
+}
+
+export async function waitForPeerEnRoute(page, { timeout = 7000 } = {}) {
+  await page.waitForFunction(
+    () => {
+      const clone = document.body.cloneNode(true);
+      clone.querySelectorAll('header, select, option').forEach((n) => n.remove());
+      const text = clone.innerText || clone.textContent || '';
+      return /1\s*(Verified\s*)?Peers?\s*En\s*Route|Meera/i.test(text);
+    },
+    null,
+    { timeout }
+  );
 }
 
 export async function createVaultEntry(page, { note, expiry = '7d', checkConsent = true } = {}) {

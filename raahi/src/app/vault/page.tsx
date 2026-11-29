@@ -132,7 +132,7 @@ export default function VaultPage() {
       setRecording(true);
       setActiveVaultRecording(true);
     } catch {
-      setStatus('Microphone denied â€” saved an encrypted GPS/time snapshot instead.');
+      setStatus('Microphone denied — saved an encrypted GPS/time snapshot instead.');
       await seal();
     }
   };
@@ -252,20 +252,20 @@ export default function VaultPage() {
               <div className="flex flex-wrap items-center gap-2 text-xs text-[#6B5B65]">
                 <ShieldCheck className="h-4 w-4 text-[#059669]" aria-hidden="true" />
                 <span className="font-semibold">{new Date(entry.createdAt).toLocaleString()}</span>
-                <span>â€¢ {entry.sourceMode}</span>
+                <span>• {entry.sourceMode}</span>
                 <span className="rounded-full bg-amber-50 px-2 py-0.5 font-bold text-amber-800">
                   {countdown(entry.expiresAt)}
                 </span>
               </div>
               <p className="text-[11px] font-semibold text-[#6B5B65]">{t('vault.ciphertextLabel')}</p>
               <code className="block break-all rounded-lg bg-[#1F1720] p-2 text-[11px] text-emerald-300">
-                {entry.cipherBase64.slice(0, 96)}â€¦
+                {entry.cipherBase64.slice(0, 96)}…
               </code>
               {plain && (
                 <div className="space-y-1 rounded-lg bg-emerald-50 p-2 text-xs text-emerald-900">
                   <p>{plain.note}</p>
                   <p>
-                    {plain.corridor} â€¢ {plain.lat.toFixed(4)}, {plain.lng.toFixed(4)}
+                    {plain.corridor} • {plain.lat.toFixed(4)}, {plain.lng.toFixed(4)}
                   </p>
                   {plain.audioBase64 && plain.mimeType && (
                     <audio

@@ -10,21 +10,28 @@ import {
 import { mockSpeechRecognition } from '../lib/browser.mjs';
 import {
   REGEX,
+  extractKpiNumber,
+  findKpiCard,
+  findPodCard,
   leafletMarkers,
+  visibleNav,
   voiceInputButtons,
 } from '../lib/selectors.mjs';
 import {
+  assertTextNotInHubFeed,
   callCivicClusterApi,
   callCorridorBriefApi,
   callModerateApi,
   callSosDispatchApi,
   composeAndSubmitHubPost,
+  countHubPosts,
   createVaultEntry,
   navigateViaNav,
   openReportConditionDrawer,
   parseEnvContent,
   readRaahiBuffer,
   readRaahiFile,
+  selectCivicTicketStatus,
   submitHazardReport,
   switchLanguage,
   switchPersona,
@@ -34,6 +41,7 @@ import {
   triggerYellowPing,
   vouchRiya,
   waitForMapReady,
+  waitForPeerEnRoute,
 } from '../lib/actions.mjs';
 
 export const tier4Tests = [
@@ -65,10 +73,11 @@ export const tier4Tests = [
         await page.getByText(REGEX.disclaimerBanner).first().waitFor({ state: 'visible' });
 
         await navigateViaNav(page, '/pods');
-        const coepPod = page.locator('article, section, div').filter({ hasText: /COEP Main Gate/i }).filter({ hasText: /1\s*\/\s*4/ }).first();
-        await coepPod.getByRole('button', { name: /join/i }).first().click();
+        const coepPod = await findPodCard(page, /COEP Main Gate/i, /1\s*\/\s*4/);
+        await coepPod.getByRole('button', { name: /\bjoin\b/i }).first().click();
         await page.waitForTimeout(250);
-        assert.match(await page.locator('main').innerText(), /2\s*\/\s*4/);
+        const updatedPod = await findPodCard(page, /COEP Main Gate/i, /2\s*\/\s*4/);
+        assert.match(await updatedPod.innerText(), /2\s*\/\s*4/);
         diag.assertClean('T4-01');
       });
     },
@@ -105,7 +114,7 @@ export const tier4Tests = [
           const respondBtn = tab2.getByRole('button', { name: REGEX.imOnMyWay }).first();
           await respondBtn.waitFor({ state: 'visible', timeout: 7000 });
           await respondBtn.click();
-          await tab1.getByText(/1\s*(Verified\s*)?Peer\s*En\s*Route|Meera/i).first().waitFor({ state: 'visible', timeout: 7000 });
+          await waitForPeerEnRoute(tab1, { timeout: 7000 });
           d1.assertClean('T4-02-tab1');
           d2.assertClean('T4-02-tab2');
         }
@@ -123,11 +132,14 @@ export const tier4Tests = [
         await page.goto(`${env.baseUrl}/`, { waitUntil: 'networkidle' });
         await switchPersona(page, REGEX.personaRiya);
         await switchLanguage(page, 'mr');
-        assert.match(await page.locator('nav').last().innerText(), REGEX.devanagari);
+        assert.match(await visibleNav(page).innerText(), REGEX.devanagari);
         await switchLanguage(page, 'en');
 
+        const postsBefore = await countHubPosts(page);
         await composeAndSubmitHubPost(page, { content: 'Call me at 9822033333 in Kothrud', category: 'daily_life' });
-        assert.equal(await page.locator('article').filter({ hasText: '9822033333' }).count(), 0);
+        await assertTextNotInHubFeed(page, '9822033333');
+        assert.equal(await countHubPosts(page), postsBefore, 'Blocked phone post must not increase Hub post count');
+        assert.match(await page.locator('main').innerText(), /blocked|phone|pii|privacy|moderation|allowed/i);
 
         const cleanQ = 'Best lighted bus stop near Kothrud Stand?';
         await composeAndSubmitHubPost(page, { content: cleanQ, category: 'daily_life', corridor: 'Kothrud' });
@@ -141,8 +153,11 @@ export const tier4Tests = [
         await vouchRiya(page);
         await switchPersona(page, REGEX.personaRiya);
         await navigateViaNav(page, '/pods');
-        await page.getByRole('button', { name: /^join/i }).first().click();
+        const targetPod = await findPodCard(page, /COEP Main Gate/i, /1\s*\/\s*4/);
+        await targetPod.getByRole('button', { name: /\bjoin\b/i }).first().click();
         await page.waitForTimeout(250);
+        const joinedPod = await findPodCard(page, /COEP Main Gate/i, /2\s*\/\s*4/);
+        assert.match(await joinedPod.innerText(), /2\s*\/\s*4/);
         diag.assertClean('T4-03');
       });
     },
@@ -170,17 +185,16 @@ export const tier4Tests = [
         await navigateViaNav(page, '/civic');
         await page.getByText(REGEX.zeroPiiBanner).first().waitFor({ state: 'visible' });
 
-        const kpi = page.locator('section, div').filter({ hasText: /Verified Reports Resolved/i }).first();
-        const before = parseInt((await kpi.innerText()).match(/\d+/)?.[0] || '0', 10);
+        const kpiCard = await findKpiCard(page, /Verified Reports Resolved/i);
+        const before = await extractKpiNumber(kpiCard);
+        assert.ok(Number.isFinite(before), 'Expected numeric Verified Reports Resolved KPI');
 
         await page.getByRole('button', { name: REGEX.aiCluster }).first().click();
         await page.waitForTimeout(600);
 
-        const sel = page.locator('table select, main select').filter({ hasText: /resolved/i }).filter({ hasText: /open/i }).first();
-        await sel.selectOption('resolved');
-        await page.waitForTimeout(300);
-        const after = parseInt((await kpi.innerText()).match(/\d+/)?.[0] || '0', 10);
-        assert.ok(after >= before + 1);
+        await selectCivicTicketStatus(page, { targetStatus: 'resolved', excludeCurrentStatus: 'resolved' });
+        const after = await extractKpiNumber(kpiCard);
+        assert.ok(after >= before + 1, `Expected resolved KPI to increment (${before} -> ${after})`);
         diag.assertClean('T4-04');
       });
     },
@@ -194,13 +208,16 @@ export const tier4Tests = [
     async run(env) {
       await env.withPage(async ({ page, diag }) => {
         await page.goto(`${env.baseUrl}/`, { waitUntil: 'networkidle' });
-        const corrSel = page.locator('main select').filter({ hasText: /Viman Nagar/i }).first();
+        const filterCorrSel = page.locator('main select:visible').filter({ hasText: /All/i }).filter({ hasText: /Viman Nagar/i }).first();
+        const corrSel = (await filterCorrSel.count()) > 0
+          ? filterCorrSel
+          : page.locator('main select:visible').filter({ hasText: /Viman Nagar/i }).first();
         if ((await corrSel.count()) > 0) await corrSel.selectOption('Viman Nagar');
 
         await navigateViaNav(page, '/map');
         await waitForMapReady(page);
         await page.getByRole('button', { name: /Accessible Transit/i }).first().click();
-        const mapCorrSel = page.locator('main select').filter({ hasText: /Viman Nagar/i }).first();
+        const mapCorrSel = page.locator('main select:visible').filter({ hasText: /Viman Nagar/i }).first();
         if ((await mapCorrSel.count()) > 0) await mapCorrSel.selectOption('Viman Nagar');
         await page.getByRole('button', { name: REGEX.aiCorridorBrief }).first().click();
         await page.waitForTimeout(450);
@@ -281,14 +298,17 @@ export const tier4Tests = [
         const respondBtn = phone2.getByRole('button', { name: REGEX.imOnMyWay }).first();
         await respondBtn.waitFor({ state: 'visible', timeout: 7000 });
         await respondBtn.click();
-        await phone1.getByText(/1\s*(Verified\s*)?Peer\s*En\s*Route|Meera/i).first().waitFor({ state: 'visible', timeout: 7000 });
+        await waitForPeerEnRoute(phone1, { timeout: 7000 });
 
         // Laptop Civic Cluster & Resolve
+        const kpiCardLaptop = await findKpiCard(laptop, /Verified Reports Resolved/i);
+        const kpiBeforeLaptop = await extractKpiNumber(kpiCardLaptop);
+        assert.ok(Number.isFinite(kpiBeforeLaptop), 'Expected numeric Verified Reports Resolved KPI on laptop');
         await laptop.getByRole('button', { name: REGEX.aiCluster }).first().click();
         await laptop.waitForTimeout(500);
-        const sel = laptop.locator('table select, main select').filter({ hasText: /resolved/i }).filter({ hasText: /open/i }).first();
-        await sel.selectOption('resolved');
-        await laptop.waitForTimeout(300);
+        await selectCivicTicketStatus(laptop, { targetStatus: 'resolved', excludeCurrentStatus: 'resolved' });
+        const kpiAfterLaptop = await extractKpiNumber(kpiCardLaptop);
+        assert.ok(kpiAfterLaptop >= kpiBeforeLaptop + 1, `Expected laptop resolved KPI to increment (${kpiBeforeLaptop} -> ${kpiAfterLaptop})`);
 
         diags.forEach((d, idx) => d.assertClean(`T4-07-tab${idx + 1}`));
       });
@@ -328,8 +348,11 @@ export const tier4Tests = [
         await tab1.goto(`${env.baseUrl}/`, { waitUntil: 'networkidle' });
         await tab2.goto(`${env.baseUrl}/`, { waitUntil: 'networkidle' });
 
+        const postsBefore = await countHubPosts(tab1);
         await composeAndSubmitHubPost(tab1, { content: 'Blocked number 9876543210', category: 'route_talk' });
-        assert.equal(await tab1.locator('article').filter({ hasText: '9876543210' }).count(), 0);
+        await assertTextNotInHubFeed(tab1, '9876543210');
+        assert.equal(await countHubPosts(tab1), postsBefore, 'Blocked phone post must not increase Hub post count');
+        assert.match(await tab1.locator('main').innerText(), /blocked|phone|pii|privacy|moderation|allowed/i);
 
         const cleanMsg = 'Gate 2 anonymous live sync post';
         await composeAndSubmitHubPost(tab1, { content: cleanMsg, category: 'wellness', anonymous: true });
@@ -337,9 +360,10 @@ export const tier4Tests = [
 
         await navigateViaNav(tab1, '/pods');
         await navigateViaNav(tab2, '/pods');
-        const pod = tab1.locator('article, section, div').filter({ hasText: /COEP Main Gate/i }).filter({ hasText: /1\s*\/\s*4/ }).first();
-        await pod.getByRole('button', { name: /join/i }).first().click();
-        await tab2.getByText(/2\s*\/\s*4/).first().waitFor({ state: 'visible', timeout: 6000 });
+        const pod = await findPodCard(tab1, /COEP Main Gate/i, /1\s*\/\s*4/);
+        await pod.getByRole('button', { name: /\bjoin\b/i }).first().click();
+        const podT2 = await findPodCard(tab2, /COEP Main Gate/i, /2\s*\/\s*4/);
+        await podT2.waitFor({ state: 'visible', timeout: 6000 });
         diags.forEach((d, idx) => d.assertClean(`T4-09-tab${idx + 1}`));
       });
     },
@@ -389,7 +413,7 @@ export const tier4Tests = [
         await triggerRedSos(tab1, { waitToFire: false, cancelAfterMs: 1000 });
         await triggerRedSos(tab1, { waitToFire: true });
         await tab2.getByRole('button', { name: REGEX.imOnMyWay }).first().click();
-        await tab1.getByText(/1\s*(Verified\s*)?Peer\s*En\s*Route|Meera/i).first().waitFor({ state: 'visible', timeout: 7000 });
+        await waitForPeerEnRoute(tab1, { timeout: 7000 });
 
         await triggerDoubleEscape(tab1);
         await tab1.getByText(REGEX.camouflageOverlayText).first().waitFor({ state: 'visible' });
@@ -401,6 +425,9 @@ export const tier4Tests = [
         await tab1.getByRole('button', { name: /decrypt/i }).first().click();
         await tab1.getByText(/Gate 4 AES-GCM entry/i).first().waitFor({ state: 'visible' });
         await tab1.getByRole('button', { name: /delete|remove/i }).first().click();
+        await tab1.waitForTimeout(250);
+        assert.equal(await tab1.getByRole('button', { name: /decrypt/i }).count(), 0, 'Expected Decrypt button count to drop to 0 after Delete');
+        assert.equal(await tab1.getByText(/Gate 4 AES-GCM entry/i).count(), 0, 'Expected deleted Vault entry text to disappear');
         diags.forEach((d, idx) => d.assertClean(`T4-11-tab${idx + 1}`));
       });
     },
@@ -428,16 +455,16 @@ export const tier4Tests = [
         await tab2.goto(`${env.baseUrl}/civic`, { waitUntil: 'networkidle' });
         await tab1.getByText(REGEX.zeroPiiBanner).first().waitFor({ state: 'visible' });
 
-        const kpiT2 = tab2.locator('section, div').filter({ hasText: /Verified Reports Resolved/i }).first();
-        const before = parseInt((await kpiT2.innerText()).match(/\d+/)?.[0] || '0', 10);
+        const kpiT2 = await findKpiCard(tab2, /Verified Reports Resolved/i);
+        const before = await extractKpiNumber(kpiT2);
+        assert.ok(Number.isFinite(before), 'Expected numeric Verified Reports Resolved KPI in Tab 2');
 
         await tab1.getByRole('button', { name: REGEX.aiCluster }).first().click();
         await tab1.waitForTimeout(500);
-        const sel = tab1.locator('table select, main select').filter({ hasText: /resolved/i }).filter({ hasText: /open/i }).first();
-        await sel.selectOption('resolved');
+        await selectCivicTicketStatus(tab1, { targetStatus: 'resolved', excludeCurrentStatus: 'resolved' });
         await tab2.waitForTimeout(500);
-        const after = parseInt((await kpiT2.innerText()).match(/\d+/)?.[0] || '0', 10);
-        assert.ok(after >= before + 1);
+        const after = await extractKpiNumber(kpiT2);
+        assert.ok(after >= before + 1, `Expected Tab 2 resolved KPI to increment (${before} -> ${after})`);
         diags.forEach((d, idx) => d.assertClean(`T4-12-tab${idx + 1}`));
       });
     },
@@ -492,24 +519,49 @@ export const tier4Tests = [
       assert.ok('NEXT_PUBLIC_SUPABASE_ANON_KEY' in envVars);
       assert.ok('GEMINI_API_KEY' in envVars);
       assert.ok(!('NEXT_PUBLIC_GEMINI_API_KEY' in envVars));
+      const envExample = parseEnvContent(readRaahiFile('.env.example'));
+      assert.ok('NEXT_PUBLIC_SUPABASE_URL' in envExample);
+      assert.ok('NEXT_PUBLIC_SUPABASE_ANON_KEY' in envExample);
+      assert.ok('GEMINI_API_KEY' in envExample);
 
       const manifest = JSON.parse(readRaahiFile('public/manifest.json'));
       assert.equal(manifest.short_name, 'Raahi');
+      assert.equal(manifest.start_url, '/');
+      assert.equal(manifest.display, 'standalone');
+      assert.ok(Array.isArray(manifest.icons) && manifest.icons.length >= 2);
       assert.deepEqual(readRaahiBuffer('public/icon-192.png').subarray(0, 4), Buffer.from([0x89, 0x50, 0x4e, 0x47]));
       assert.deepEqual(readRaahiBuffer('public/icon-512.png').subarray(0, 4), Buffer.from([0x89, 0x50, 0x4e, 0x47]));
 
       const schema = readRaahiFile('supabase/schema.sql');
       assert.match(schema, /CREATE\s+EXTENSION/i);
+      assert.equal((schema.match(/ENABLE\s+ROW\s+LEVEL\s+SECURITY/gi) || []).length, 8);
+      assert.match(schema, /ALTER\s+PUBLICATION\s+supabase_realtime\s+ADD\s+TABLE/i);
+
       const seed = readRaahiFile('supabase/seed.sql');
       for (const c of PUNE_CORRIDORS) {
         assert.ok(seed.includes(c.name));
       }
+      for (const p of SEEDED_PERSONAS) {
+        assert.ok(seed.includes(p.id), `Missing persona UUID ${p.id} in seed.sql`);
+      }
+
       for (const r of ROUTES) {
         const res = await fetch(`${baseUrl}${r}`);
         assert.equal(res.status, 200);
+        const html = await res.text();
+        assert.ok(!html.includes('NEXT_PUBLIC_GEMINI_API_KEY'), `NEXT_PUBLIC_GEMINI_API_KEY leaked on ${r}`);
+        if (envVars.GEMINI_API_KEY && envVars.GEMINI_API_KEY.length > 6 && !envVars.GEMINI_API_KEY.includes('YOUR_')) {
+          assert.ok(!html.includes(envVars.GEMINI_API_KEY), `GEMINI_API_KEY leaked in HTML on ${r}`);
+        }
       }
-      const hasBuild = fs.existsSync(path.join(raahiRoot, '.next', 'BUILD_ID'));
-      assert.ok(typeof hasBuild === 'boolean');
+      for (const asset of ['/manifest.json', '/icon-192.png', '/icon-512.png']) {
+        const res = await fetch(`${baseUrl}${asset}`);
+        assert.equal(res.status, 200, `Expected HTTP 200 for ${asset}`);
+      }
+      const buildIdPath = path.join(raahiRoot, '.next', 'BUILD_ID');
+      if (fs.existsSync(buildIdPath)) {
+        assert.ok(fs.readFileSync(buildIdPath, 'utf8').trim().length > 0, '.next/BUILD_ID must be non-empty when built');
+      }
     },
   }),
 ];

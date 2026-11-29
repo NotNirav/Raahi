@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Lock, Users } from 'lucide-react';
 import TrustBadge from '@/components/TrustBadge';
 import { usePersona } from '@/context/PersonaContext';
@@ -15,11 +15,25 @@ export default function PodsPage() {
   const [corridor, setCorridor] = useState<string>(PUNE_CORRIDORS[0].name);
   const [departure, setDeparture] = useState('8:30 PM Today');
   const [maxMembers, setMaxMembers] = useState(4);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const mountedRef = useRef(true);
+  const loadSeqRef = useRef(0);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
   const load = useCallback(async () => {
+    const seq = ++loadSeqRef.current;
     try {
-      setPods(await raahiDb.getCommutePods());
+      const data = await raahiDb.getCommutePods();
+      if (!mountedRef.current || seq !== loadSeqRef.current) return;
+      setPods(data);
     } catch {
       // keep previous state
     }
@@ -40,18 +54,30 @@ export default function PodsPage() {
   const nameOf = (id: string) => personas.find((p) => p.id === id)?.display_name ?? 'Member';
 
   const run = async (action: () => Promise<unknown>) => {
+    if (busy) return;
+    setBusy(true);
     setError(null);
     try {
       await action();
       await load();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Something went wrong.');
+      if (mountedRef.current) {
+        setError(e instanceof Error ? e.message : 'Something went wrong.');
+      }
+    } finally {
+      if (mountedRef.current) {
+        setBusy(false);
+      }
     }
   };
 
   const create = (event: React.FormEvent) => {
     event.preventDefault();
-    if (!activePersona || !isTier2 || !origin.trim() || !destination.trim()) return;
+    if (!activePersona || !isTier2 || busy) return;
+    if (!origin.trim() || !destination.trim()) {
+      setError('Please enter both a starting point and a destination.');
+      return;
+    }
     void run(async () => {
       await raahiDb.createCommutePod({
         creator_id: activePersona.id,
@@ -61,8 +87,10 @@ export default function PodsPage() {
         departure_time: departure.trim() || 'Tonight',
         max_members: maxMembers,
       });
-      setOrigin('');
-      setDestination('');
+      if (mountedRef.current) {
+        setOrigin('');
+        setDestination('');
+      }
     });
   };
 
@@ -121,7 +149,9 @@ export default function PodsPage() {
               className="w-full rounded-lg border border-[#F3E4DC] bg-white px-2 py-1.5 text-sm font-normal"
             >
               {PUNE_CORRIDORS.map((c) => (
-                <option key={c.name}>{c.name}</option>
+                <option key={c.name} value={c.name}>
+                  {c.name}
+                </option>
               ))}
             </select>
           </label>
@@ -146,7 +176,8 @@ export default function PodsPage() {
           </label>
           <button
             type="submit"
-            className="self-end rounded-xl bg-[#9D174D] px-4 py-2 text-sm font-bold text-white"
+            disabled={busy}
+            className="self-end rounded-xl bg-[#9D174D] px-4 py-2 text-sm font-bold text-white disabled:opacity-50"
           >
             {t('pods.createButton')}
           </button>
@@ -172,10 +203,10 @@ export default function PodsPage() {
                 className="space-y-2 rounded-2xl border border-[#F3E4DC] bg-white p-4 shadow-xs"
               >
                 <p className="text-sm font-bold">
-                  {pod.origin_label} â†’ {pod.destination_label}
+                  {pod.origin_label} → {pod.destination_label}
                 </p>
                 <p className="text-xs text-[#6B5B65]">
-                  {pod.corridor} â€¢ {pod.departure_time}
+                  {pod.corridor} • {pod.departure_time}
                 </p>
                 <p className="text-xs font-semibold text-[#059669]">
                   {pod.member_ids.length}/{pod.max_members} {t('pods.seatsLabel')}
@@ -184,7 +215,7 @@ export default function PodsPage() {
                 {isTier2 && activePersona && (
                   <button
                     type="button"
-                    disabled={!joined && full}
+                    disabled={busy || (!joined && full)}
                     onClick={() =>
                       void run(() =>
                         joined

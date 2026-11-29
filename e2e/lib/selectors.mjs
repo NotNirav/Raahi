@@ -19,12 +19,16 @@ export const REGEX = {
 };
 
 export function navLink(page, href) {
-  return page.locator(`a[href="${href}"]`).first();
+  return page.locator(`a[href="${href}"]:visible`).first();
+}
+
+export function visibleNav(page) {
+  return page.locator('nav:visible').first();
 }
 
 export function personaSelect(page) {
   return page
-    .locator('header select, nav select')
+    .locator('header select:visible, nav select:visible')
     .filter({ hasText: /Ananya|Meera|Riya/i })
     .first();
 }
@@ -41,7 +45,7 @@ export function languageControl(page, langCode) {
 
 export function voiceInputButtons(page) {
   return page.locator(
-    'button[aria-label*="voice" i], button[aria-label*="mic" i], button[title*="voice" i], button[title*="mic" i], button:has-text("Voice")'
+    'button[aria-label*="voice" i]:visible, button[aria-label*="mic" i]:visible, button[title*="voice" i]:visible, button[title*="mic" i]:visible, button:has-text("Voice"):visible'
   );
 }
 
@@ -63,10 +67,10 @@ export function leafletDivMarkers(page) {
  */
 export function findCardWithButton(page, textRegex, buttonRegex, { extraTextRegex = null } = {}) {
   let loc = page
-    .locator('main article, main li, main tr, main section, main div')
+    .locator('main article:visible, main li:visible, main section:visible, main div:visible')
     .filter({ hasText: textRegex })
     .filter({ hasNot: page.locator('textarea') })
-    .filter({ has: page.locator('button').filter({ hasText: buttonRegex }) });
+    .filter({ has: page.locator('button:visible').filter({ hasText: buttonRegex }) });
   if (extraTextRegex) {
     loc = loc.filter({ hasText: extraTextRegex });
   }
@@ -78,13 +82,13 @@ export function findCardWithButton(page, textRegex, buttonRegex, { extraTextRege
  * without matching the outer feed/page wrapper or <form>/<textarea>.
  */
 export async function findPostCard(page, postTextRegex, { timeout = 6000 } = {}) {
-  await page.locator('main').getByText(postTextRegex).first().waitFor({ state: 'visible', timeout });
   const base = page
-    .locator('main article, main li, main section, main div')
+    .locator('main article:visible, main li:visible, main section:visible, main div:visible')
     .filter({ hasText: postTextRegex })
     .filter({ hasNot: page.locator('textarea') });
+  await base.first().waitFor({ state: 'visible', timeout });
 
-  const withBtn = base.filter({ has: page.locator('button') });
+  const withBtn = base.filter({ has: page.locator('button:visible') });
   if ((await withBtn.count()) > 0) {
     return withBtn.last();
   }
@@ -100,14 +104,12 @@ export async function findPostCard(page, postTextRegex, { timeout = 6000 } = {})
  * Supports pods whose Join button was replaced by a "Pod Full" badge (no button).
  */
 export async function findPodCard(page, podOriginRegex, seatsRegex = null, { timeout = 6000 } = {}) {
-  await page.locator('main').getByText(podOriginRegex).first().waitFor({ state: 'visible', timeout });
-
   const otherOrigins = ['COEP Main Gate', 'FC Road Goodluck Chowk', 'Hinjewadi Phase 1 Gate 2']
     .filter((name) => !podOriginRegex.test(name));
   const otherRegex = otherOrigins.length > 0 ? new RegExp(otherOrigins.join('|'), 'i') : null;
 
   let loc = page
-    .locator('main article, main li, main section, main div')
+    .locator('main article:visible, main li:visible, main section:visible, main div:visible')
     .filter({ hasText: podOriginRegex })
     .filter({ hasNot: page.locator('textarea') });
 
@@ -117,11 +119,12 @@ export async function findPodCard(page, podOriginRegex, seatsRegex = null, { tim
   if (seatsRegex) {
     loc = loc.filter({ hasText: seatsRegex });
   }
+  await loc.first().waitFor({ state: 'visible', timeout });
 
   const interactiveOrFull = loc.filter({
     hasText: /\/\s*\d+/,
   });
-  const withBtn = interactiveOrFull.filter({ has: page.locator('button') });
+  const withBtn = interactiveOrFull.filter({ has: page.locator('button:visible') });
   if ((await withBtn.count()) > 0) {
     return withBtn.last();
   }
@@ -136,7 +139,6 @@ export async function findPodCard(page, podOriginRegex, seatsRegex = null, { tim
  * Resolves a single KPI card inside <main> on /civic (excluding the outer KPI grid).
  */
 export async function findKpiCard(page, labelRegex, { timeout = 6000 } = {}) {
-  await page.locator('main').getByText(labelRegex).first().waitFor({ state: 'visible', timeout });
   const allKpiLabels = [
     { key: 'resolved', re: /Verified Reports Resolved/i },
     { key: 'median', re: /Median Time-to-Action/i },
@@ -149,10 +151,11 @@ export async function findKpiCard(page, labelRegex, { timeout = 6000 } = {}) {
   const excludeOthers = new RegExp(otherPatterns.join('|'), 'i');
 
   const loc = page
-    .locator('main article, main section, main div')
+    .locator('main article:visible, main section:visible, main div:visible')
     .filter({ hasText: labelRegex })
     .filter({ hasNotText: excludeOthers })
     .filter({ hasText: /\d+/ });
+  await loc.first().waitFor({ state: 'visible', timeout });
 
   return loc.last();
 }
@@ -173,17 +176,12 @@ export async function extractKpiNumber(kpiCard) {
  * Resolves the AI Corridor Brief output card on /map, avoiding the corridor <select>.
  */
 export async function findCorridorBriefCard(page, { timeout = 6000 } = {}) {
-  await page
-    .locator('main')
-    .getByText(/lighting|crowd|caution/i)
-    .first()
-    .waitFor({ state: 'visible', timeout });
-
   const base = page
-    .locator('main article, main section, main div')
+    .locator('main article:visible, main section:visible, main div:visible')
     .filter({ hasText: /lighting|crowd|caution/i })
     .filter({ hasText: REGEX.disclaimerBanner })
     .filter({ hasNot: page.locator('.leaflet-container') });
+  await base.first().waitFor({ state: 'visible', timeout });
 
   const withoutSelect = base.filter({ hasNot: page.locator('select') });
   if ((await withoutSelect.count()) > 0) {
@@ -220,7 +218,7 @@ export async function getMainContentWithoutForms(page) {
  */
 export async function findCivicTicketStatusSelects(page) {
   const tableSelects = page
-    .locator('table tbody select, table select')
+    .locator('table tbody select:visible, table select:visible')
     .filter({ hasText: /resolved/i })
     .filter({ hasText: /open|in_progress|acknowledged/i })
     .filter({ hasNotText: /\ball\b/i });
@@ -231,7 +229,7 @@ export async function findCivicTicketStatusSelects(page) {
 
   // Fallback for non-<table> ticket layouts: search main select excluding filter dropdowns
   const mainSelects = page
-    .locator('main select')
+    .locator('main select:visible')
     .filter({ hasText: /resolved/i })
     .filter({ hasText: /open|in_progress|acknowledged/i })
     .filter({ hasNotText: /\ball\b/i });

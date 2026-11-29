@@ -23,6 +23,7 @@ import {
   leafletMap,
   leafletMarkers,
   navLink,
+  visibleNav,
   voiceInputButtons,
 } from '../lib/selectors.mjs';
 import {
@@ -445,7 +446,7 @@ export const tier2Tests = [
         for (const lang of ['en', 'hi', 'mr', 'en', 'hi']) {
           await switchLanguage(page, lang);
         }
-        assert.match(await page.locator('nav').last().innerText(), REGEX.devanagari);
+        assert.match(await visibleNav(page).innerText(), REGEX.devanagari);
         diag.assertClean('T2-F06-01');
       });
     },
@@ -509,7 +510,7 @@ export const tier2Tests = [
         await page.goto(`${env.baseUrl}/`, { waitUntil: 'networkidle' });
         await switchLanguage(page, 'mr');
         await page.reload({ waitUntil: 'networkidle' });
-        const navText = await page.locator('nav').last().innerText();
+        const navText = await visibleNav(page).innerText();
         assert.ok(navText.trim().length > 5);
         diag.assertClean('T2-F06-05');
       });

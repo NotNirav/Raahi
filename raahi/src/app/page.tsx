@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ArrowBigUp, EyeOff, ShieldAlert } from 'lucide-react';
 import TrustBadge from '@/components/TrustBadge';
@@ -32,7 +32,9 @@ const COMPOSE_CATEGORIES = TABS.filter((tab) => tab.id !== 'all') as Array<{
 }>;
 
 function timeAgo(iso: string): string {
-  const mins = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60000));
+  const ts = Date.parse(iso);
+  if (!Number.isFinite(ts)) return 'just now';
+  const mins = Math.max(0, Math.round((Date.now() - ts) / 60000));
   if (mins < 1) return 'just now';
   if (mins < 60) return `${mins}m ago`;
   const hours = Math.round(mins / 60);
@@ -53,12 +55,24 @@ export default function HomePage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const mountedRef = useRef(true);
+  const loadSeqRef = useRef(0);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
   const loadPosts = useCallback(async () => {
+    const seq = ++loadSeqRef.current;
     try {
       const data = await raahiDb.getPosts({
         category: tab,
         corridor: corridorFilter === 'all' ? undefined : corridorFilter,
       });
+      if (!mountedRef.current || seq !== loadSeqRef.current) return;
       setPosts(data);
     } catch {
       // keep previous list on transient failures
@@ -94,9 +108,23 @@ export default function HomePage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ content: text }),
       });
-      const verdict = (await res.json()) as ModeratePostResponse;
-      if (!verdict.allowed) {
-        setError(`${t('hub.moderationBlocked')}${verdict.reason ? `: ${verdict.reason}` : ''}`);
+      const verdict = (await res.json().catch(() => null)) as
+        | (ModeratePostResponse & { error?: string })
+        | null;
+      if (!res.ok) {
+        if (mountedRef.current) {
+          setError(
+            verdict?.error ||
+              verdict?.reason ||
+              'Could not verify post right now. Please try again.'
+          );
+        }
+        return;
+      }
+      if (!verdict || !verdict.allowed) {
+        if (mountedRef.current) {
+          setError(`${t('hub.moderationBlocked')}${verdict?.reason ? `: ${verdict.reason}` : ''}`);
+        }
         return;
       }
       await raahiDb.createPost({
@@ -106,12 +134,18 @@ export default function HomePage() {
         corridor: composeCorridor,
         content: verdict.sanitized?.trim() || text,
       });
-      setContent('');
+      if (mountedRef.current) {
+        setContent('');
+      }
       await loadPosts();
     } catch {
-      setError('Could not publish right now. Please try again.');
+      if (mountedRef.current) {
+        setError('Could not publish right now. Please try again.');
+      }
     } finally {
-      setBusy(false);
+      if (mountedRef.current) {
+        setBusy(false);
+      }
     }
   };
 
@@ -137,7 +171,7 @@ export default function HomePage() {
           {activePersona && (
             <div className="rounded-2xl border border-[#F3E4DC] bg-[#FFFBF7] p-3">
               <p className="mb-1.5 text-xs font-semibold text-[#6B5B65]">
-                {activePersona.display_name} Ã¢â‚¬Â¢ {activePersona.home_corridor}
+                {activePersona.display_name} • {activePersona.home_corridor}
               </p>
               <TrustBadge profile={activePersona} showVouchButton />
             </div>
@@ -193,6 +227,7 @@ export default function HomePage() {
           </label>
           <VoiceInputButton
             onTranscript={(text) => setContent((prev) => `${prev}${prev ? ' ' : ''}${text}`)}
+            disabled={busy}
             size="sm"
           />
           <button
@@ -273,7 +308,7 @@ export default function HomePage() {
                 className="mt-3 inline-flex items-center gap-1 rounded-full border border-[#F3E4DC] px-3 py-1 text-xs font-bold text-[#9D174D] hover:bg-[#FFF5EF]"
               >
                 <ArrowBigUp className="h-4 w-4" aria-hidden="true" />
-                {t('hub.upvote')} Ã‚Â· {post.upvotes}
+                {t('hub.upvote')} · {post.upvotes}
               </button>
             </li>
           );
@@ -284,7 +319,7 @@ export default function HomePage() {
         <Link href="/pods" className="font-semibold text-[#9D174D] underline">
           {t('nav.pods')}
         </Link>
-        {' Ã‚Â· '}
+        {' · '}
         <Link href="/map" className="font-semibold text-[#9D174D] underline">
           {t('nav.map')}
         </Link>

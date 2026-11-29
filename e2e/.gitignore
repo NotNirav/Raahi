@@ -2,4 +2,6 @@ node_modules/
 report.json
 report-*.json
 *.log
+playwright-report/
+test-results/
 .DS_Store

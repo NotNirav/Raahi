@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { LocateFixed, ShieldCheck, Sparkles } from 'lucide-react';
 import VoiceInputButton from '@/components/VoiceInputButton';
@@ -35,6 +35,7 @@ export default function MapPage() {
 
   const [brief, setBrief] = useState<CorridorBriefResponse | null>(null);
   const [briefLoading, setBriefLoading] = useState(false);
+  const [briefError, setBriefError] = useState<string | null>(null);
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [picked, setPicked] = useState<{ lat: number; lng: number } | null>(null);
@@ -42,15 +43,29 @@ export default function MapPage() {
   const [severity, setSeverity] = useState(3);
   const [expiry, setExpiry] = useState<(typeof EXPIRIES)[number]>(24);
   const [description, setDescription] = useState('');
+  const [submitting, setSubmitting] = useState(false);
   const [reportError, setReportError] = useState<string | null>(null);
 
+  const mountedRef = useRef(true);
+  const loadSeqRef = useRef(0);
+  const briefRequestIdRef = useRef(0);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
   const load = useCallback(async () => {
+    const seq = ++loadSeqRef.current;
     try {
       const [h, hz, p] = await Promise.all([
         raahiDb.getSafeHavens(),
         raahiDb.getHazardReports(),
         raahiDb.getPosts({ category: 'route_talk' }),
       ]);
+      if (!mountedRef.current || seq !== loadSeqRef.current) return;
       setHavens(h);
       setHazards(hz);
       setPosts(p);
@@ -63,15 +78,27 @@ export default function MapPage() {
     const kick = window.setTimeout(() => void load(), 0);
     const offHazards = subscribeTable('hazard_reports', () => void load());
     const offHavens = subscribeTable('safe_havens', () => void load());
+    const offPosts = subscribeTable('posts', () => void load());
     return () => {
       window.clearTimeout(kick);
       offHazards();
       offHavens();
+      offPosts();
     };
   }, [load]);
 
+  const handleCorridorChange = (nextCorridor: string) => {
+    briefRequestIdRef.current += 1;
+    setCorridor(nextCorridor);
+    setBrief(null);
+    setBriefError(null);
+    setBriefLoading(false);
+  };
+
   const fetchBrief = useCallback(async () => {
+    const requestId = ++briefRequestIdRef.current;
     setBriefLoading(true);
+    setBriefError(null);
     try {
       const res = await fetch('/api/ai/corridor-brief', {
         method: 'POST',
@@ -83,33 +110,58 @@ export default function MapPage() {
           hazards: hazards.filter((h) => h.corridor === corridor),
         }),
       });
-      setBrief((await res.json()) as CorridorBriefResponse);
-    } catch {
+      const data = (await res.json().catch(() => null)) as
+        | (CorridorBriefResponse & { error?: string })
+        | null;
+      if (!res.ok) {
+        throw new Error(data?.error || 'Could not load AI corridor brief right now. Please try again.');
+      }
+      if (!data || typeof data.summary !== 'string' || !Array.isArray(data.cautionPoints)) {
+        throw new Error('Could not load AI corridor brief right now. Please try again.');
+      }
+      if (!mountedRef.current || requestId !== briefRequestIdRef.current) return;
+      setBrief(data);
+    } catch (err) {
+      if (!mountedRef.current || requestId !== briefRequestIdRef.current) return;
       setBrief(null);
+      setBriefError(
+        err instanceof Error && err.message
+          ? err.message
+          : 'Could not load AI corridor brief right now. Please try again.'
+      );
     } finally {
-      setBriefLoading(false);
+      if (mountedRef.current && requestId === briefRequestIdRef.current) {
+        setBriefLoading(false);
+      }
     }
   }, [corridor, preference, posts, hazards]);
 
   const useGps = () => {
-    if (!navigator.geolocation) return;
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      setReportError('GPS unavailable — tap the map to drop a pin instead.');
+      setDrawerOpen(true);
+      return;
+    }
     navigator.geolocation.getCurrentPosition(
       (pos) => {
+        setReportError(null);
         setPicked({ lat: pos.coords.latitude, lng: pos.coords.longitude });
         setDrawerOpen(true);
       },
-      () => setReportError('GPS unavailable Ã¢â‚¬â€ tap the map to drop a pin instead.')
+      () => setReportError('GPS unavailable — tap the map to drop a pin instead.')
     );
   };
 
   const submitReport = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (submitting) return;
     setReportError(null);
     const point = picked ?? getCorridorCoords(corridor);
     if (!description.trim()) {
       setReportError('Please describe what you are observing.');
       return;
     }
+    setSubmitting(true);
     try {
       await raahiDb.createHazardReport({
         reporter_id: activePersona?.id ?? null,
@@ -121,12 +173,20 @@ export default function MapPage() {
         description: description.trim(),
         expiryHours: expiry,
       });
-      setDescription('');
-      setPicked(null);
-      setDrawerOpen(false);
+      if (mountedRef.current) {
+        setDescription('');
+        setPicked(null);
+        setDrawerOpen(false);
+      }
       await load();
     } catch {
-      setReportError('Could not save the report. Please try again.');
+      if (mountedRef.current) {
+        setReportError('Could not save the report. Please try again.');
+      }
+    } finally {
+      if (mountedRef.current) {
+        setSubmitting(false);
+      }
     }
   };
 
@@ -168,12 +228,14 @@ export default function MapPage() {
         ))}
         <select
           value={corridor}
-          onChange={(e) => setCorridor(e.target.value)}
+          onChange={(e) => handleCorridorChange(e.target.value)}
           className="ml-auto rounded-lg border border-[#F3E4DC] bg-white px-2 py-1.5 text-xs"
           aria-label="Corridor"
         >
           {PUNE_CORRIDORS.map((c) => (
-            <option key={c.name}>{c.name}</option>
+            <option key={c.name} value={c.name}>
+              {c.name}
+            </option>
           ))}
         </select>
       </div>
@@ -185,6 +247,7 @@ export default function MapPage() {
         preference={preference}
         picked={picked}
         onPick={(pt) => {
+          setReportError(null);
           setPicked(pt);
           setDrawerOpen(true);
         }}
@@ -201,6 +264,7 @@ export default function MapPage() {
         </span>
         <button
           type="button"
+          aria-expanded={drawerOpen}
           onClick={() => setDrawerOpen((v) => !v)}
           className="ml-auto rounded-xl bg-[#9D174D] px-4 py-2 text-sm font-bold text-white"
         >
@@ -223,7 +287,9 @@ export default function MapPage() {
               className="w-full rounded-lg border border-[#F3E4DC] bg-white px-2 py-1.5 text-sm font-normal"
             >
               {CATEGORIES.map((c) => (
-                <option key={c}>{c}</option>
+                <option key={c} value={c}>
+                  {c}
+                </option>
               ))}
             </select>
           </label>
@@ -259,15 +325,19 @@ export default function MapPage() {
             </div>
           </fieldset>
           <div className="space-y-1 sm:col-span-2">
-            <label className="text-xs font-semibold text-[#6B5B65]">{t('map.reportDescription')}</label>
+            <label htmlFor="hazard-description" className="text-xs font-semibold text-[#6B5B65]">
+              {t('map.reportDescription')}
+            </label>
             <div className="flex gap-2">
               <textarea
+                id="hazard-description"
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 rows={2}
                 className="w-full rounded-lg border border-[#F3E4DC] p-2 text-sm"
               />
               <VoiceInputButton
+                disabled={submitting}
                 onTranscript={(text) => setDescription((prev) => `${prev}${prev ? ' ' : ''}${text}`)}
               />
             </div>
@@ -292,7 +362,8 @@ export default function MapPage() {
             </button>
             <button
               type="submit"
-              className="rounded-xl bg-[#9D174D] px-4 py-2 text-sm font-bold text-white"
+              disabled={submitting}
+              className="rounded-xl bg-[#9D174D] px-4 py-2 text-sm font-bold text-white disabled:opacity-50"
             >
               {t('map.reportSubmit')}
             </button>
@@ -304,7 +375,7 @@ export default function MapPage() {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="flex items-center gap-2 text-base font-bold text-[#9D174D]">
             <Sparkles className="h-4 w-4" aria-hidden="true" />
-            {t('map.aiBriefTitle')} Ã¢â‚¬â€ {corridor}
+            {t('map.aiBriefTitle')} — {corridor}
           </h2>
           <button
             type="button"
@@ -312,9 +383,14 @@ export default function MapPage() {
             disabled={briefLoading}
             className="rounded-xl bg-[#9D174D] px-4 py-2 text-xs font-bold text-white disabled:opacity-60"
           >
-            {briefLoading ? 'Ã¢â‚¬Â¦' : t('map.aiBriefButton')}
+            {briefLoading ? '…' : t('map.aiBriefButton')}
           </button>
         </div>
+        {briefError && (
+          <p role="alert" className="text-xs font-semibold text-red-700">
+            {briefError}
+          </p>
+        )}
         {brief && (
           <div data-testid="corridor-brief" className="space-y-2 text-sm text-[#1F1720]">
             <p>{brief.summary}</p>

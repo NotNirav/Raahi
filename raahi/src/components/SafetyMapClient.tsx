@@ -31,12 +31,30 @@ function badge(color: string, glyph: string, size = 30): L.DivIcon {
   });
 }
 
-function escapeHtml(text: string): string {
-  return text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const SAFE_HAVEN_SHIELD_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></svg>';
+
+function isValidLatLng(lat: unknown, lng: unknown): boolean {
+  return (
+    typeof lat === 'number' &&
+    typeof lng === 'number' &&
+    Number.isFinite(lat) &&
+    Number.isFinite(lng) &&
+    lat >= -90 &&
+    lat <= 90 &&
+    lng >= -180 &&
+    lng <= 180
+  );
+}
+
+function escapeHtml(value: unknown): string {
+  return String(value ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 }
 
 function hoursLeft(iso: string): number {
-  return Math.max(0, Math.round((Date.parse(iso) - Date.now()) / 3600000));
+  const ts = Date.parse(iso);
+  if (!Number.isFinite(ts)) return 0;
+  return Math.max(0, Math.round((ts - Date.now()) / 3600000));
 }
 
 export default function SafetyMapClient({
@@ -50,6 +68,7 @@ export default function SafetyMapClient({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
   const layerRef = useRef<L.LayerGroup | null>(null);
+  const prevCenterRef = useRef<{ lat: number; lng: number } | null>(null);
   const onPickRef = useRef(onPick);
 
   useEffect(() => {
@@ -58,7 +77,11 @@ export default function SafetyMapClient({
 
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
-    const map = L.map(containerRef.current).setView([center.lat, center.lng], 13);
+    const initialLatLng: [number, number] = isValidLatLng(center.lat, center.lng)
+      ? [center.lat, center.lng]
+      : [18.5293, 73.8565];
+    const map = L.map(containerRef.current).setView(initialLatLng, 14);
+    prevCenterRef.current = { lat: center.lat, lng: center.lng };
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       attribution: '&copy; OpenStreetMap contributors',
       maxZoom: 19,
@@ -77,6 +100,12 @@ export default function SafetyMapClient({
   }, []);
 
   useEffect(() => {
+    const prev = prevCenterRef.current;
+    if (prev && prev.lat === center.lat && prev.lng === center.lng) {
+      return;
+    }
+    prevCenterRef.current = { lat: center.lat, lng: center.lng };
+    if (!isValidLatLng(center.lat, center.lng)) return;
     mapRef.current?.flyTo([center.lat, center.lng], 14, { duration: 0.8 });
   }, [center.lat, center.lng]);
 
@@ -86,7 +115,8 @@ export default function SafetyMapClient({
     layer.clearLayers();
 
     havens.forEach((h) => {
-      L.marker([h.lat, h.lng], { icon: badge('#059669', '&#9935;', 32) })
+      if (!isValidLatLng(h.lat, h.lng)) return;
+      L.marker([h.lat, h.lng], { icon: badge('#059669', SAFE_HAVEN_SHIELD_SVG, 32) })
         .bindPopup(
           `<strong>${escapeHtml(h.name)}</strong><br/>24/7 Safe Haven &bull; ${escapeHtml(h.haven_type)}<br/>${escapeHtml(h.phone)}`
         )
@@ -94,21 +124,23 @@ export default function SafetyMapClient({
     });
 
     hazards.forEach((hz) => {
+      if (!isValidLatLng(hz.lat, hz.lng)) return;
       const dimmed =
         (preference === 'well_lit' && hz.category !== 'lighting') ||
         (preference === 'accessible_transit' && hz.category !== 'transit' && hz.category !== 'footpath') ||
         (preference === 'active_crowd' && hz.category !== 'crowd' && hz.category !== 'harassment');
+      const safeSeverity = Math.min(5, Math.max(1, Math.round(Number(hz.severity) || 3)));
       L.marker([hz.lat, hz.lng], {
         icon: badge(HAZARD_COLORS[hz.category] ?? '#D97706', '!', dimmed ? 22 : 30),
         opacity: dimmed ? 0.45 : 1,
       })
         .bindPopup(
-          `<strong>${escapeHtml(hz.category)}</strong> (severity ${hz.severity}/5)<br/>${escapeHtml(hz.description)}<br/><em>Expires in ~${hoursLeft(hz.expires_at)}h</em>`
+          `<strong>${escapeHtml(hz.category)}</strong> (severity ${safeSeverity}/5)<br/>${escapeHtml(hz.description)}<br/><em>Expires in ~${hoursLeft(hz.expires_at)}h</em>`
         )
         .addTo(layer);
     });
 
-    if (picked) {
+    if (picked && isValidLatLng(picked.lat, picked.lng)) {
       L.marker([picked.lat, picked.lng], { icon: badge('#9D174D', '+', 28) }).addTo(layer);
     }
   }, [havens, hazards, preference, picked]);

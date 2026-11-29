@@ -11,6 +11,7 @@ import {
   getMainContentWithoutForms,
   leafletMap,
   leafletMarkers,
+  visibleNav,
   voiceInputButtons,
 } from '../lib/selectors.mjs';
 import {
@@ -28,6 +29,7 @@ import {
   selectCivicTicketStatus,
   vouchRiya,
   waitForMapReady,
+  waitForPeerEnRoute,
 } from '../lib/actions.mjs';
 
 export const tier3Tests = [
@@ -72,7 +74,7 @@ export const tier3Tests = [
         await composeAndSubmitHubPost(page, { content: msg, category: 'route_talk' });
         const card = await findPostCard(page, msg);
         assert.match(await card.innerText(), REGEX.personaMeera);
-        assert.match(await page.locator('nav').last().innerText(), REGEX.devanagari);
+        assert.match(await visibleNav(page).innerText(), REGEX.devanagari);
       });
     },
   }),
@@ -300,7 +302,7 @@ export const tier3Tests = [
         const respondBtn = tab2.getByRole('button', { name: REGEX.imOnMyWay }).first();
         await respondBtn.waitFor({ state: 'visible', timeout: 7000 });
         await respondBtn.click();
-        await tab1.getByText(/1\s*(Verified\s*)?Peer\s*En\s*Route|Meera/i).first().waitFor({ state: 'visible', timeout: 7000 });
+        await waitForPeerEnRoute(tab1, { timeout: 7000 });
       });
     },
   }),
@@ -514,7 +516,7 @@ export const tier3Tests = [
         await composeAndSubmitHubPost(page, { content: 'Call 9876543210 now', category: 'route_talk' });
         const feedText = await getMainContentWithoutForms(page);
         assert.ok(!feedText.includes('9876543210'), 'Blocked phone number must not appear in feed');
-        assert.match(await page.locator('nav').last().innerText(), REGEX.devanagari);
+        assert.match(await visibleNav(page).innerText(), REGEX.devanagari);
       });
     },
   }),
@@ -549,7 +551,7 @@ export const tier3Tests = [
         await page.goto(`${env.baseUrl}/`, { waitUntil: 'networkidle' });
         await switchLanguage(page, 'mr');
         await triggerRedSos(page, { waitToFire: false, cancelAfterMs: 1000 });
-        assert.match(await page.locator('nav').last().innerText(), REGEX.devanagari);
+        assert.match(await visibleNav(page).innerText(), REGEX.devanagari);
       });
     },
   }),

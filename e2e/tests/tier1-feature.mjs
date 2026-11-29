@@ -24,6 +24,7 @@ import {
   leafletMap,
   leafletMarkers,
   navLink,
+  visibleNav,
   voiceInputButtons,
 } from '../lib/selectors.mjs';
 import {
@@ -49,6 +50,7 @@ import {
   triggerYellowPing,
   vouchRiya,
   waitForMapReady,
+  waitForPeerEnRoute,
 } from '../lib/actions.mjs';
 
 export const tier1Tests = [
@@ -274,7 +276,9 @@ export const tier1Tests = [
     async run(env) {
       await env.withPage(async ({ page, diag }) => {
         await page.goto(`${env.baseUrl}/`, { waitUntil: 'networkidle' });
-        await page.getByText(REGEX.personaAnanya).first().waitFor({ state: 'visible', timeout: 8000 });
+        await page.locator('main').getByText(/Boat Club back lane/i).first().waitFor({ state: 'visible', timeout: 8000 });
+        const headerText = await page.locator('header').innerText();
+        assert.match(headerText, /Ananya|Meera|Riya|Admin/i, 'Expected hydrated persona in header');
         const bodyText = await page.locator('main').innerText();
         assert.ok(bodyText.length > 80, 'Expected populated Hub content via local/DB store');
         diag.assertClean('T1-F03-04');
@@ -502,7 +506,7 @@ export const tier1Tests = [
       await env.withPage(async ({ page, diag }) => {
         await page.goto(`${env.baseUrl}/`, { waitUntil: 'networkidle' });
         await switchLanguage(page, 'hi');
-        const navText = await page.locator('nav').last().innerText();
+        const navText = await visibleNav(page).innerText();
         assert.match(navText, REGEX.devanagari, 'Expected Devanagari Hindi text in navigation');
         assert.ok(!/undefined|\[object Object\]/i.test(navText));
         diag.assertClean('T1-F06-01');
@@ -518,9 +522,9 @@ export const tier1Tests = [
     async run(env) {
       await env.withPage(async ({ page, diag }) => {
         await page.goto(`${env.baseUrl}/`, { waitUntil: 'networkidle' });
-        const enText = await page.locator('nav').last().innerText();
+        const enText = await visibleNav(page).innerText();
         await switchLanguage(page, 'mr');
-        const mrText = await page.locator('nav').last().innerText();
+        const mrText = await visibleNav(page).innerText();
         assert.match(mrText, REGEX.devanagari);
         assert.notEqual(mrText, enText);
         diag.assertClean('T1-F06-02');
@@ -536,10 +540,10 @@ export const tier1Tests = [
     async run(env) {
       await env.withPage(async ({ page }) => {
         await page.goto(`${env.baseUrl}/`, { waitUntil: 'networkidle' });
-        const initialNav = await page.locator('nav').last().innerText();
+        const initialNav = await visibleNav(page).innerText();
         await switchLanguage(page, 'mr');
         await switchLanguage(page, 'en');
-        const restoredNav = await page.locator('nav').last().innerText();
+        const restoredNav = await visibleNav(page).innerText();
         assert.equal(restoredNav, initialNav);
       });
     },
@@ -556,7 +560,7 @@ export const tier1Tests = [
         await switchLanguage(page, 'hi');
         for (const route of ['/pods', '/map', '/vault', '/civic']) {
           await navigateViaNav(page, route);
-          const navText = await page.locator('nav').last().innerText();
+          const navText = await visibleNav(page).innerText();
           assert.match(navText, REGEX.devanagari, `Expected HI nav persistence on ${route}`);
         }
         diag.assertClean('T1-F06-04');
@@ -1900,7 +1904,7 @@ export const tier1Tests = [
         const bridgeBtn = tab2.getByRole('button', { name: REGEX.imOnMyWay }).first();
         await bridgeBtn.waitFor({ state: 'visible', timeout: 7000 });
         await bridgeBtn.click();
-        await tab1.getByText(/1\s*(Verified\s*)?Peer\s*En\s*Route|Meera/i).first().waitFor({ state: 'visible', timeout: 7000 });
+        await waitForPeerEnRoute(tab1, { timeout: 7000 });
       });
     },
   }),
