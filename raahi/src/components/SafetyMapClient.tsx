@@ -125,17 +125,20 @@ export default function SafetyMapClient({
 
     hazards.forEach((hz) => {
       if (!isValidLatLng(hz.lat, hz.lng)) return;
+      const isPositive = hz.severity <= 2 || /^positive\b/i.test(hz.description);
       const dimmed =
         (preference === 'well_lit' && hz.category !== 'lighting') ||
         (preference === 'accessible_transit' && hz.category !== 'transit' && hz.category !== 'footpath') ||
         (preference === 'active_crowd' && hz.category !== 'crowd' && hz.category !== 'harassment');
       const safeSeverity = Math.min(5, Math.max(1, Math.round(Number(hz.severity) || 3)));
+      const color = isPositive ? '#0284C7' : (HAZARD_COLORS[hz.category] ?? '#D97706');
+      const glyph = isPositive ? '&#10003;' : '!';
       L.marker([hz.lat, hz.lng], {
-        icon: badge(HAZARD_COLORS[hz.category] ?? '#D97706', '!', dimmed ? 22 : 30),
+        icon: badge(color, glyph, dimmed ? 22 : 30),
         opacity: dimmed ? 0.45 : 1,
       })
         .bindPopup(
-          `<strong>${escapeHtml(hz.category)}</strong> (severity ${safeSeverity}/5)<br/>${escapeHtml(hz.description)}<br/><em>Expires in ~${hoursLeft(hz.expires_at)}h</em>`
+          `<strong>${escapeHtml(hz.category)}</strong> (${isPositive ? 'positive condition' : `severity ${safeSeverity}/5`})<br/>${escapeHtml(hz.description)}<br/><em>Expires in ~${hoursLeft(hz.expires_at)}h</em>`
         )
         .addTo(layer);
     });
@@ -149,7 +152,7 @@ export default function SafetyMapClient({
     <div
       ref={containerRef}
       data-testid="safety-map"
-      className="h-[65vh] w-full overflow-hidden rounded-2xl border border-[#F3E4DC]"
+      className="h-[65vh] w-full overflow-hidden rounded-[22px] border border-white/80"
     />
   );
 }

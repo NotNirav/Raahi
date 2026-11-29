@@ -110,7 +110,7 @@ CREATE TABLE IF NOT EXISTS civic_tickets (
 
 -- Enable Realtime for live hackathon demo tables
 ALTER PUBLICATION supabase_realtime ADD TABLE
-  posts, hazard_reports, commute_pods, sos_alerts, sos_responders, civic_tickets;
+  profiles, posts, hazard_reports, commute_pods, sos_alerts, sos_responders, civic_tickets;
 
 -- Hackathon-friendly permissive RLS policies
 -- (Production note: replace with auth.uid() JWT claims & institutional RBAC)
@@ -131,3 +131,7 @@ CREATE POLICY "demo_all_pods" ON commute_pods FOR ALL USING (true) WITH CHECK (t
 CREATE POLICY "demo_all_sos" ON sos_alerts FOR ALL USING (true) WITH CHECK (true);
 CREATE POLICY "demo_all_responders" ON sos_responders FOR ALL USING (true) WITH CHECK (true);
 CREATE POLICY "demo_all_tickets" ON civic_tickets FOR ALL USING (true) WITH CHECK (true);
+
+GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO anon, authenticated, service_role;
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO anon, authenticated, service_role;

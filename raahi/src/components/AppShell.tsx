@@ -161,7 +161,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </header>
 
         {/* Main Workspace: Floating Glass Sidebar (Desktop) + Content */}
-        <div className="mx-auto flex w-full max-w-7xl flex-1 gap-5 px-3 py-5 sm:px-6 pb-28 md:pb-12">
+        <div className="mx-auto flex w-full max-w-7xl flex-1 gap-5 px-3 py-5 sm:px-6 pb-28 md:pb-24">
           <aside className="hidden md:flex w-64 shrink-0 flex-col gap-4 self-start sticky top-20">
             <div className="sense-glass rounded-[28px] p-4 space-y-4">
               <div className="px-2 pt-1">

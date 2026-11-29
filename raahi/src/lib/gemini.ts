@@ -12,7 +12,13 @@ import type {
 export const CORRIDOR_DISCLAIMER =
   'Community-informed context — no route is guaranteed safe.' as const;
 
-const GEMINI_MODEL = 'gemini-2.5-flash';
+const GEMINI_MODELS = [
+  'gemini-3.5-flash-lite',
+  'gemini-3.8-flash',
+  'gemini-3.7-flash',
+] as const;
+
+const GEMINI_TIMEOUT_MS = 6500;
 
 function getGeminiClient(): GoogleGenAI | null {
   const apiKey = process.env.GEMINI_API_KEY?.trim() ?? '';
@@ -35,6 +41,31 @@ function parseJsonResponse<T>(rawText: string | undefined): T | null {
   } catch {
     return null;
   }
+}
+
+async function generateGeminiJson<T>(prompt: string): Promise<T | null> {
+  const ai = getGeminiClient();
+  if (!ai) return null;
+
+  for (const model of GEMINI_MODELS) {
+    try {
+      const res = await Promise.race([
+        ai.models.generateContent({
+          model,
+          contents: prompt,
+          config: { responseMimeType: 'application/json' },
+        }),
+        new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error('Gemini timeout')), GEMINI_TIMEOUT_MS)
+        ),
+      ]);
+      const parsed = parseJsonResponse<T>(res.text);
+      if (parsed) return parsed;
+    } catch {
+      // Try next Gemini model or fall back deterministically
+    }
+  }
+  return null;
 }
 
 const INDIAN_PHONE_REGEX = /(?:\+?91[\s.-]?)?[6-9](?:[\s.-]?\d){9}\b/;
@@ -76,35 +107,20 @@ export async function moderatePost(content: string): Promise<ModeratePostRespons
     return deterministicHit;
   }
 
-  const ai = getGeminiClient();
-  if (!ai) {
-    return { allowed: true };
-  }
+  const prompt = [
+    'You are a safety moderator for Raahi, a women-first daily commute & solidarity forum in Pune.',
+    'Reject posts containing phone numbers, home/hostel room addresses, doxxing, threats, hate speech, sexual harassment, or spam links.',
+    'Allow genuine safety questions, route conditions, hostel/career talk, and supportive wellness check-ins.',
+    'Return strict JSON: { "allowed": boolean, "reason"?: string }.',
+    `Post content: ${JSON.stringify(content)}`,
+  ].join('\n');
 
-  try {
-    const prompt = [
-      'You are a safety moderator for Raahi, a women-first daily commute & solidarity forum in Pune.',
-      'Reject posts containing phone numbers, home/hostel room addresses, doxxing, threats, hate speech, sexual harassment, or spam links.',
-      'Allow genuine safety questions, route conditions, hostel/career talk, and supportive wellness check-ins.',
-      'Return strict JSON: { "allowed": boolean, "reason"?: string }.',
-      `Post content: ${JSON.stringify(content)}`,
-    ].join('\n');
-
-    const res = await ai.models.generateContent({
-      model: GEMINI_MODEL,
-      contents: prompt,
-      config: { responseMimeType: 'application/json' },
-    });
-
-    const parsed = parseJsonResponse<{ allowed?: unknown; reason?: unknown }>(res.text);
-    if (parsed && typeof parsed.allowed === 'boolean') {
-      return {
-        allowed: parsed.allowed,
-        reason: typeof parsed.reason === 'string' ? parsed.reason : undefined,
-      };
-    }
-  } catch {
-    // Fall back deterministically so live flows never return 500
+  const parsed = await generateGeminiJson<{ allowed?: unknown; reason?: unknown }>(prompt);
+  if (parsed && typeof parsed.allowed === 'boolean') {
+    return {
+      allowed: parsed.allowed,
+      reason: typeof parsed.reason === 'string' ? parsed.reason : undefined,
+    };
   }
 
   return { allowed: true };
@@ -207,62 +223,48 @@ export async function generateCorridorBrief(
   input: CorridorBriefRequest
 ): Promise<CorridorBriefResponse> {
   const fallback = buildDeterministicCorridorBrief(input);
-  const ai = getGeminiClient();
-  if (!ai) {
-    return fallback;
-  }
 
-  try {
-    const prompt = [
-      'You are Raahi AI Commute Co-Pilot for Pune women commuters.',
-      'Summarize the provided corridor posts and non-expired hazard reports into a concise, calm, factual street-context brief.',
-      'NEVER claim any route is guaranteed safe.',
-      `Return strict JSON matching: { "summary": string, "lightingStatus": string, "crowdVitality": string, "cautionPoints": string[], "disclaimer": "${CORRIDOR_DISCLAIMER}" }`,
-      `Input: ${JSON.stringify({
-        corridor: input.corridor,
-        preference: input.preference ?? 'well_lit',
-        posts: (input.posts ?? []).slice(0, 10).map((p) => ({
-          category: p.category,
-          corridor: p.corridor,
-          content: p.content,
-        })),
-        hazards: (input.hazards ?? []).slice(0, 15).map((h) => ({
-          corridor: h.corridor,
-          category: h.category,
-          severity: h.severity,
-          description: h.description,
-        })),
-      })}`,
-    ].join('\n');
+  const prompt = [
+    'You are Raahi AI Commute Co-Pilot for Pune women commuters.',
+    'Summarize the provided corridor posts and non-expired hazard reports into a concise, calm, factual street-context brief.',
+    'NEVER claim any route is guaranteed safe.',
+    `Return strict JSON matching: { "summary": string, "lightingStatus": string, "crowdVitality": string, "cautionPoints": string[], "disclaimer": "${CORRIDOR_DISCLAIMER}" }`,
+    `Input: ${JSON.stringify({
+      corridor: input.corridor,
+      preference: input.preference ?? 'well_lit',
+      posts: (input.posts ?? []).slice(0, 10).map((p) => ({
+        category: p.category,
+        corridor: p.corridor,
+        content: p.content,
+      })),
+      hazards: (input.hazards ?? []).slice(0, 15).map((h) => ({
+        corridor: h.corridor,
+        category: h.category,
+        severity: h.severity,
+        description: h.description,
+      })),
+    })}`,
+  ].join('\n');
 
-    const res = await ai.models.generateContent({
-      model: GEMINI_MODEL,
-      contents: prompt,
-      config: { responseMimeType: 'application/json' },
-    });
-
-    const parsed = parseJsonResponse<Partial<CorridorBriefResponse>>(res.text);
-    if (
-      parsed &&
-      typeof parsed.summary === 'string' &&
-      parsed.summary.trim() &&
-      typeof parsed.lightingStatus === 'string' &&
-      typeof parsed.crowdVitality === 'string' &&
-      Array.isArray(parsed.cautionPoints)
-    ) {
-      const cautionPoints = parsed.cautionPoints
-        .filter((c): c is string => typeof c === 'string' && c.trim().length > 0)
-        .slice(0, 5);
-      return {
-        summary: parsed.summary.trim(),
-        lightingStatus: parsed.lightingStatus.trim() || fallback.lightingStatus,
-        crowdVitality: parsed.crowdVitality.trim() || fallback.crowdVitality,
-        cautionPoints: cautionPoints.length > 0 ? cautionPoints : fallback.cautionPoints,
-        disclaimer: CORRIDOR_DISCLAIMER,
-      };
-    }
-  } catch {
-    // Fall back deterministically
+  const parsed = await generateGeminiJson<Partial<CorridorBriefResponse>>(prompt);
+  if (
+    parsed &&
+    typeof parsed.summary === 'string' &&
+    parsed.summary.trim() &&
+    typeof parsed.lightingStatus === 'string' &&
+    typeof parsed.crowdVitality === 'string' &&
+    Array.isArray(parsed.cautionPoints)
+  ) {
+    const cautionPoints = parsed.cautionPoints
+      .filter((c): c is string => typeof c === 'string' && c.trim().length > 0)
+      .slice(0, 5);
+    return {
+      summary: parsed.summary.trim(),
+      lightingStatus: parsed.lightingStatus.trim() || fallback.lightingStatus,
+      crowdVitality: parsed.crowdVitality.trim() || fallback.crowdVitality,
+      cautionPoints: cautionPoints.length > 0 ? cautionPoints : fallback.cautionPoints,
+      disclaimer: CORRIDOR_DISCLAIMER,
+    };
   }
 
   return fallback;
@@ -392,89 +394,74 @@ export async function clusterCivicHazards(
     return { clusters: [] };
   }
 
-  const ai = getGeminiClient();
-  if (!ai) {
-    return fallback;
-  }
+  const prompt = [
+    'You are an anonymized Civic Safety Pulse triage assistant for Pune.',
+    'Group the given hazard reports by corridor and category into actionable municipal/campus SLA tickets. Never include any personal names or PII.',
+    'Skip any (corridor, category) pair already covered by an active existing ticket.',
+    'Return strict JSON: { "clusters": [{ "corridor": string, "title": string, "category": string, "report_count": number, "severity": "low"|"medium"|"high"|"critical", "assigned_org": string }] }',
+    `Input: ${JSON.stringify({
+      hazards: input.hazards.map((h) => ({
+        corridor: h.corridor,
+        category: h.category,
+        severity: h.severity,
+        verified_count: h.verified_count,
+        description: h.description,
+      })),
+      existingActiveTickets: (input.existingTickets ?? [])
+        .filter((t) => t.status !== 'resolved')
+        .map((t) => ({ corridor: t.corridor, category: t.category, title: t.title })),
+    })}`,
+  ].join('\n');
 
-  try {
-    const prompt = [
-      'You are an anonymized Civic Safety Pulse triage assistant for Pune.',
-      'Group the given hazard reports by corridor and category into actionable municipal/campus SLA tickets. Never include any personal names or PII.',
-      'Skip any (corridor, category) pair already covered by an active existing ticket.',
-      'Return strict JSON: { "clusters": [{ "corridor": string, "title": string, "category": string, "report_count": number, "severity": "low"|"medium"|"high"|"critical", "assigned_org": string }] }',
-      `Input: ${JSON.stringify({
-        hazards: input.hazards.map((h) => ({
-          corridor: h.corridor,
-          category: h.category,
-          severity: h.severity,
-          verified_count: h.verified_count,
-          description: h.description,
-        })),
-        existingActiveTickets: (input.existingTickets ?? [])
-          .filter((t) => t.status !== 'resolved')
-          .map((t) => ({ corridor: t.corridor, category: t.category, title: t.title })),
-      })}`,
-    ].join('\n');
-
-    const res = await ai.models.generateContent({
-      model: GEMINI_MODEL,
-      contents: prompt,
-      config: { responseMimeType: 'application/json' },
-    });
-
-    const parsed = parseJsonResponse<{ clusters?: unknown[] }>(res.text);
-    if (parsed && Array.isArray(parsed.clusters)) {
-      const validSeverities = new Set<CivicTicketSeverity>([
-        'low',
-        'medium',
-        'high',
-        'critical',
-      ]);
-      const valid: CivicClusterItem[] = [];
-      for (const raw of parsed.clusters) {
-        if (!raw || typeof raw !== 'object') continue;
-        const item = raw as Partial<CivicClusterItem>;
-        if (
-          typeof item.corridor !== 'string' ||
-          typeof item.title !== 'string' ||
-          typeof item.category !== 'string' ||
-          typeof item.assigned_org !== 'string'
-        ) {
-          continue;
-        }
-        if (
-          isAlreadyCoveredByExistingTicket(
-            item.corridor,
-            item.category,
-            input.existingTickets
-          )
-        ) {
-          continue;
-        }
-        const severity: CivicTicketSeverity =
-          item.severity && validSeverities.has(item.severity)
-            ? item.severity
-            : 'high';
-        const reportCount =
-          typeof item.report_count === 'number' && Number.isFinite(item.report_count)
-            ? Math.max(1, Math.round(item.report_count))
-            : 1;
-        valid.push({
-          corridor: item.corridor.trim(),
-          title: item.title.trim(),
-          category: item.category.trim(),
-          report_count: reportCount,
-          severity,
-          assigned_org: item.assigned_org.trim(),
-        });
+  const parsed = await generateGeminiJson<{ clusters?: unknown[] }>(prompt);
+  if (parsed && Array.isArray(parsed.clusters)) {
+    const validSeverities = new Set<CivicTicketSeverity>([
+      'low',
+      'medium',
+      'high',
+      'critical',
+    ]);
+    const valid: CivicClusterItem[] = [];
+    for (const raw of parsed.clusters) {
+      if (!raw || typeof raw !== 'object') continue;
+      const item = raw as Partial<CivicClusterItem>;
+      if (
+        typeof item.corridor !== 'string' ||
+        typeof item.title !== 'string' ||
+        typeof item.category !== 'string' ||
+        typeof item.assigned_org !== 'string'
+      ) {
+        continue;
       }
-      if (valid.length > 0) {
-        return { clusters: valid };
+      if (
+        isAlreadyCoveredByExistingTicket(
+          item.corridor,
+          item.category,
+          input.existingTickets
+        )
+      ) {
+        continue;
       }
+      const severity: CivicTicketSeverity =
+        item.severity && validSeverities.has(item.severity)
+          ? item.severity
+          : 'high';
+      const reportCount =
+        typeof item.report_count === 'number' && Number.isFinite(item.report_count)
+          ? Math.max(1, Math.round(item.report_count))
+          : 1;
+      valid.push({
+        corridor: item.corridor.trim(),
+        title: item.title.trim(),
+        category: item.category.trim(),
+        report_count: reportCount,
+        severity,
+        assigned_org: item.assigned_org.trim(),
+      });
     }
-  } catch {
-    // Fall back deterministically
+    if (valid.length > 0) {
+      return { clusters: valid };
+    }
   }
 
   return fallback;
