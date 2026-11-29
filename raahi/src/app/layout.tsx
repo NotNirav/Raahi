@@ -36,7 +36,7 @@ export const metadata: Metadata = {
   title: 'Raahi — Women Backing Women',
   description:
     'Trust-verified solidarity social hub, micro-commute pods, discreet protection, and civic safety pulse for Pune.',
-  manifest: '/manifest.json',
+  manifest: '/api/manifest',
   icons: {
     icon: '/icon-192.png',
     apple: '/icon-192.png',

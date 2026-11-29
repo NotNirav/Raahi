@@ -477,3 +477,45 @@ export async function clusterCivicHazards(
 
   return fallback;
 }
+
+/**
+ * Speech-to-text fallback for browsers without the Web Speech API
+ * (Firefox, Brave, some in-app browsers). Returns null when unavailable.
+ */
+export async function transcribeAudio(
+  base64Audio: string,
+  mimeType: string,
+  languageHint: string
+): Promise<string | null> {
+  const ai = getGeminiClient();
+  if (!ai) return null;
+
+  const prompt =
+    `Transcribe this short voice note exactly as spoken. The speaker most likely uses ${languageHint}. ` +
+    'Return only the transcript text in the original language and script, with no commentary, quotes or labels. ' +
+    'If there is no intelligible speech, return an empty string.';
+
+  for (const model of GEMINI_MODELS) {
+    try {
+      const res = await Promise.race([
+        ai.models.generateContent({
+          model,
+          contents: [
+            {
+              role: 'user',
+              parts: [{ inlineData: { mimeType, data: base64Audio } }, { text: prompt }],
+            },
+          ],
+        }),
+        new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error('Gemini timeout')), 20000)
+        ),
+      ]);
+      const text = (res.text ?? '').trim();
+      return text;
+    } catch {
+      // try next model
+    }
+  }
+  return null;
+}

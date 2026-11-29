@@ -3,11 +3,20 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BookOpen, Calculator, Clock, Layers, LogOut, NotebookPen, Pause, Play, RotateCcw } from 'lucide-react';
 import { usePersona } from '@/context/PersonaContext';
+import { getCorridorCoords } from '@/types/raahi';
+import { raahiDb } from '@/lib/supabase';
+import {
+  DISGUISE_FAVICON,
+  DISGUISE_TITLE,
+  STEALTH_EVENT,
+  hashPin,
+  loadStealth,
+  type StealthSettings,
+} from '@/lib/stealth';
 
 const POMODORO_SECONDS = 25 * 60;
 const NOTES_STORAGE_KEY = 'lecture_notes_workspace_v1';
 const CARDS_STORAGE_KEY = 'lecture_flashcards_v1';
-const DISGUISE_TITLE = 'Lecture Notes — Semester VI';
 
 type TabId = 'notes' | 'cards' | 'calc' | 'timer';
 
@@ -100,7 +109,10 @@ function evaluateExpression(expr: string): string {
 }
 
 export function CamouflageOverlay() {
-  const { isCamouflaged, setCamouflaged, toggleCamouflage, t } = usePersona();
+  const { isCamouflaged, setCamouflaged, toggleCamouflage, t, activePersona } = usePersona();
+  const [stealth, setStealth] = useState<StealthSettings>(loadStealth);
+  const stealthRef = useRef<StealthSettings>(stealth);
+  const isCamouflagedRef = useRef(isCamouflaged);
   const [tab, setTab] = useState<TabId>('notes');
   const [secondsLeft, setSecondsLeft] = useState<number>(POMODORO_SECONDS);
   const [isRunning, setIsRunning] = useState<boolean>(false);
@@ -115,7 +127,36 @@ export function CamouflageOverlay() {
   const [calcResult, setCalcResult] = useState('');
 
   const lastEscTimestampRef = useRef<number>(0);
+  const tapTimesRef = useRef<number[]>([]);
+  const activePersonaRef = useRef(activePersona);
 
+  useEffect(() => {
+    stealthRef.current = stealth;
+  }, [stealth]);
+
+  useEffect(() => {
+    isCamouflagedRef.current = isCamouflaged;
+  }, [isCamouflaged]);
+
+  useEffect(() => {
+    activePersonaRef.current = activePersona;
+  }, [activePersona]);
+
+  // Keep settings in sync when the settings modal saves them.
+  useEffect(() => {
+    const sync = () => setStealth(loadStealth());
+    window.addEventListener(STEALTH_EVENT, sync);
+    return () => window.removeEventListener(STEALTH_EVENT, sync);
+  }, []);
+
+  // Stealth launch: open straight into the disguise.
+  useEffect(() => {
+    if (!loadStealth().enabled) return;
+    const timer = window.setTimeout(() => setCamouflaged(true), 0);
+    return () => window.clearTimeout(timer);
+  }, [setCamouflaged]);
+
+  // Esc x2 always hides; it only reveals again when no unlock PIN is set.
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.repeat) return;
@@ -124,6 +165,7 @@ export function CamouflageOverlay() {
       const now = Date.now();
       if (now - lastEscTimestampRef.current <= 600) {
         lastEscTimestampRef.current = 0;
+        if (isCamouflagedRef.current && stealthRef.current.pinHash) return;
         toggleCamouflage();
       } else {
         lastEscTimestampRef.current = now;
@@ -136,15 +178,53 @@ export function CamouflageOverlay() {
     };
   }, [toggleCamouflage]);
 
-  // While disguised, the browser tab itself looks like a plain lecture-notes page.
+  // Phone-friendly panic gesture: three quick taps in the top-left corner.
   useEffect(() => {
-    if (!isCamouflaged) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (isCamouflagedRef.current) return;
+      if (event.clientX > 120 || event.clientY > 90) {
+        tapTimesRef.current = [];
+        return;
+      }
+      const now = Date.now();
+      tapTimesRef.current = [...tapTimesRef.current.filter((x) => now - x < 900), now];
+      if (tapTimesRef.current.length >= 3) {
+        tapTimesRef.current = [];
+        setCamouflaged(true);
+      }
+    };
+    window.addEventListener('pointerdown', onPointerDown);
+    return () => window.removeEventListener('pointerdown', onPointerDown);
+  }, [setCamouflaged]);
+
+  // Auto-hide when the tab/app is backgrounded.
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.hidden && stealthRef.current.autoHide) {
+        setCamouflaged(true);
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, [setCamouflaged]);
+
+  // Neutral tab title + favicon while disguised (or whenever stealth is enabled).
+  useEffect(() => {
+    if (!isCamouflaged && !stealth.enabled) return;
     const previousTitle = document.title;
+    const iconLinks = Array.from(document.querySelectorAll<HTMLLinkElement>("link[rel~='icon']"));
+    const previousHrefs = iconLinks.map((l) => l.href);
     document.title = DISGUISE_TITLE;
+    iconLinks.forEach((l) => {
+      l.href = DISGUISE_FAVICON;
+    });
     return () => {
       document.title = previousTitle;
+      iconLinks.forEach((l, i) => {
+        l.href = previousHrefs[i];
+      });
     };
-  }, [isCamouflaged]);
+  }, [isCamouflaged, stealth.enabled]);
 
   useEffect(() => {
     if (!isRunning) return;
@@ -190,6 +270,77 @@ export function CamouflageOverlay() {
   const currentNote = notesByTopic[activeTopicId] ?? '';
   const card = cards[cardIndex % cards.length];
 
+  const sendSilentSos = async () => {
+    const persona = activePersonaRef.current;
+    if (!persona) return;
+    try {
+      const fallback = getCorridorCoords(persona.home_corridor);
+      const pos = await new Promise<{ lat: number; lng: number }>((resolve) => {
+        if (!navigator.geolocation) return resolve(fallback);
+        navigator.geolocation.getCurrentPosition(
+          (p) => resolve({ lat: p.coords.latitude, lng: p.coords.longitude }),
+          () => resolve(fallback),
+          { timeout: 4000, maximumAge: 60000 }
+        );
+      });
+      const alert = await raahiDb.createSosAlert({
+        user_id: persona.id,
+        alert_type: 'red_sos',
+        lat: pos.lat,
+        lng: pos.lng,
+        corridor: persona.home_corridor,
+      });
+      const res = await fetch('/api/sos/dispatch', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          alertId: alert.id,
+          userId: persona.id,
+          alertType: 'red_sos',
+          corridor: persona.home_corridor,
+          lat: pos.lat,
+          lng: pos.lng,
+          trustedPhone: persona.trusted_contact_phone,
+        }),
+      });
+      const dispatch = (await res.json()) as {
+        cadTicketId?: string;
+        policeEtaMins?: number;
+        smsFallbackText?: string;
+      };
+      await raahiDb.updateSosAlert(alert.id, {
+        police_dispatch_id: dispatch.cadTicketId,
+        police_eta_mins: dispatch.policeEtaMins,
+        sms_fallback_text: dispatch.smsFallbackText,
+      });
+    } catch {
+      // Silent by design: nothing is shown on screen.
+    }
+  };
+
+  const handleEquals = async () => {
+    const typed = calcExpr.trim();
+    if (/^\d{4,8}$/.test(typed)) {
+      const hashed = await hashPin(typed);
+      const current = stealthRef.current;
+      if (current.pinHash && hashed === current.pinHash) {
+        setCalcExpr('');
+        setCalcResult('');
+        setCamouflaged(false);
+        return;
+      }
+      if (current.duressHash && hashed === current.duressHash) {
+        void sendSilentSos();
+        // Behave like a normal calculator.
+        setCalcResult(typed);
+        return;
+      }
+    }
+    setCalcResult(evaluateExpression(calcExpr));
+  };
+
+  const hasPin = Boolean(stealth.pinHash);
+
   const tabs: Array<{ id: TabId; label: string; icon: React.ReactNode }> = [
     { id: 'notes', label: 'Notes', icon: <NotebookPen className="h-4 w-4" aria-hidden="true" /> },
     { id: 'cards', label: 'Flashcards', icon: <Layers className="h-4 w-4" aria-hidden="true" /> },
@@ -218,14 +369,16 @@ export function CamouflageOverlay() {
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setCamouflaged(false)}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
-          >
-            <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{t('camo.exitButton')}</span>
-          </button>
+          {!hasPin && (
+            <button
+              type="button"
+              onClick={() => setCamouflaged(false)}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
+            >
+              <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{t('camo.exitButton')}</span>
+            </button>
+          )}
         </header>
 
         <nav className="mt-4 flex flex-wrap gap-1.5" aria-label="Workspace tools">
@@ -392,7 +545,7 @@ export function CamouflageOverlay() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setCalcResult(evaluateExpression(calcExpr))}
+                  onClick={() => void handleEquals()}
                   className="col-span-2 rounded-xl bg-slate-900 py-3 text-sm font-semibold text-white hover:bg-slate-800 cursor-pointer"
                 >
                   =

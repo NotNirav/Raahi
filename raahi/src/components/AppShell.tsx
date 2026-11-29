@@ -11,12 +11,14 @@ import {
   Map as MapIcon,
   MessageCircleHeart,
   Search,
+  Settings2,
   ShieldAlert,
   Users,
 } from 'lucide-react';
 import CamouflageOverlay from '@/components/CamouflageOverlay';
 import FloatingSOS from '@/components/FloatingSOS';
 import PeopleSearchModal from '@/components/PeopleSearchModal';
+import StealthSettingsModal from '@/components/StealthSettingsModal';
 import TrustBadge from '@/components/TrustBadge';
 import { usePersona } from '@/context/PersonaContext';
 import type { TranslationKey } from '@/lib/i18n';
@@ -64,6 +66,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   } = usePersona();
 
   const [peopleSearchOpen, setPeopleSearchOpen] = useState(false);
+  const [stealthOpen, setStealthOpen] = useState(false);
   const isLandingRoute = pathname === '/';
   const cloudConnected = isSupabaseConfigured();
   const signingOutRef = useRef(false);
@@ -237,16 +240,28 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </div>
 
                 {!isCivicAdmin && (
-                  <button
-                    type="button"
-                    onClick={toggleCamouflage}
-                    title={t('header.camouflageTitle')}
-                    aria-label={t('header.camouflageButton')}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-white/90 bg-white/75 px-3 py-1.5 text-xs font-semibold text-[#1F1B24] hover:bg-white transition-colors cursor-pointer min-h-[34px] shadow-2xs"
-                  >
-                    <EyeOff className="h-3.5 w-3.5 text-[#9D174D]" aria-hidden="true" />
-                    <span className="hidden lg:inline">{t('header.camouflageButton')}</span>
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      onClick={toggleCamouflage}
+                      title={t('header.camouflageTitle')}
+                      aria-label={t('header.camouflageButton')}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-white/90 bg-white/75 px-3 py-1.5 text-xs font-semibold text-[#1F1B24] hover:bg-white transition-colors cursor-pointer min-h-[34px] shadow-2xs"
+                    >
+                      <EyeOff className="h-3.5 w-3.5 text-[#9D174D]" aria-hidden="true" />
+                      <span className="hidden lg:inline">{t('header.camouflageButton')}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setStealthOpen(true)}
+                      title="Stealth settings"
+                      aria-label="Stealth settings"
+                      data-testid="stealth-settings-button"
+                      className="inline-flex items-center justify-center rounded-full border border-white/90 bg-white/75 px-2.5 py-1.5 text-xs font-semibold text-[#1F1B24] hover:bg-white transition-colors cursor-pointer min-h-[34px] shadow-2xs"
+                    >
+                      <Settings2 className="h-3.5 w-3.5 text-[#9D174D]" aria-hidden="true" />
+                    </button>
+                  </>
                 )}
 
                 <button
@@ -394,6 +409,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           open={peopleSearchOpen}
           onClose={() => setPeopleSearchOpen(false)}
         />
+      )}
+
+      {!isCivicAdmin && (
+        <StealthSettingsModal open={stealthOpen} onClose={() => setStealthOpen(false)} />
       )}
 
       <CamouflageOverlay />
