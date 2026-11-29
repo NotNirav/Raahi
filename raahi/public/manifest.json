@@ -1,0 +1,13 @@
+{
+  "name": "Raahi — Women Backing Women",
+  "short_name": "Raahi",
+  "description": "Trust-verified solidarity social hub, micro-commute pods, discreet protection, and civic safety pulse.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FFFBF7",
+  "theme_color": "#9D174D",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

@@ -1,0 +1,52 @@
+@import "tailwindcss";
+
+:root {
+  --background: #FFFBF7;
+  --foreground: #1F1720;
+  --surface: #FFF5EF;
+  --border: #F3E4DC;
+  --plum: #9D174D;
+  --amber: #D97706;
+  --emerald: #059669;
+  --crimson: #DC2626;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-ivory: #FFFBF7;
+  --color-surface: #FFF5EF;
+  --color-border: #F3E4DC;
+  --color-ink: #1F1720;
+  --color-muted: #6B5B65;
+  --color-plum: #9D174D;
+  --color-amber: #D97706;
+  --color-emerald: #059669;
+  --color-crimson: #DC2626;
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
+}
+
+html,
+body {
+  background-color: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Trap Leaflet internal z-indexes (200-1000) inside map container so AppShell/FloatingSOS/CamouflageOverlay stay above */
+.leaflet-container {
+  isolation: isolate;
+  z-index: 0;
+  font-family: inherit;
+}
+
+.leaflet-div-icon {
+  background: transparent;
+  border: none;
+}
+
+.leaflet-popup-content-wrapper {
+  border-radius: 0.75rem;
+}
